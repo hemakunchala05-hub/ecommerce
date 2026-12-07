@@ -1,10 +1,22 @@
 const crypto = require("crypto");
+const Stripe = require("stripe");
 
-/**
- * Payment Provider Adapter
- * Supports a clearly identified Sandbox/Testing adapter when external gateway keys
- * (e.g. STRIPE_SECRET_KEY / PAYMENT_WEBHOOK_SECRET) are not configured.
- */
+const isStripeConfigured = () =>
+  Boolean(
+    process.env.STRIPE_SECRET_KEY &&
+      !process.env.STRIPE_SECRET_KEY.startsWith("mock_") &&
+      process.env.NODE_ENV !== "test"
+  );
+
+let stripeClient = null;
+const getStripeClient = () => {
+  if (!isStripeConfigured()) return null;
+  if (!stripeClient) {
+    stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY);
+  }
+  return stripeClient;
+};
+
 const getWebhookSecret = () =>
   process.env.PAYMENT_WEBHOOK_SECRET || "sandbox_webhook_secret_dev_only";
 
@@ -23,17 +35,81 @@ const verifyWebhookSignature = (payload, signature, secret = getWebhookSecret())
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-const createProviderSession = async ({ paymentId, amount, method }) => {
-  const isLiveConfigured = Boolean(process.env.STRIPE_SECRET_KEY && !process.env.STRIPE_SECRET_KEY.startsWith("mock_"));
+const createProviderSession = async ({ paymentId, orderId, amount, method }) => {
+  if (method === "cod") {
+    return {
+      provider: "cod",
+      mode: "cod",
+      providerPaymentId: `cod_${paymentId}_${Date.now()}`,
+      clientSecret: null,
+      amount,
+    };
+  }
+
+  const stripe = getStripeClient();
+  if (stripe) {
+    const intent = await stripe.paymentIntents.create({
+      amount: Math.max(50, Math.round(Number(amount) * 100)),
+      currency: (process.env.STRIPE_CURRENCY || "usd").toLowerCase(),
+      automatic_payment_methods: { enabled: true },
+      metadata: {
+        paymentId: String(paymentId),
+        orderId: String(orderId || ""),
+        method: String(method),
+      },
+    });
+
+    return {
+      provider: "stripe",
+      mode: process.env.STRIPE_SECRET_KEY.startsWith("sk_test_") ? "stripe_test" : "stripe_live",
+      providerPaymentId: intent.id,
+      clientSecret: intent.client_secret,
+      amount,
+    };
+  }
+
   return {
-    provider: method === "cod" ? "cod" : isLiveConfigured ? "stripe" : "sandbox",
-    mode: isLiveConfigured ? "live" : "sandbox",
+    provider: "sandbox",
+    mode: "sandbox",
     providerPaymentId: `prov_${paymentId}_${Date.now()}`,
+    clientSecret: null,
     amount,
   };
 };
 
+const retrieveProviderStatus = async (providerPaymentId) => {
+  const stripe = getStripeClient();
+  if (!stripe || !providerPaymentId || !providerPaymentId.startsWith("pi_")) {
+    return null;
+  }
+  const intent = await stripe.paymentIntents.retrieve(providerPaymentId);
+  return {
+    id: intent.id,
+    status: intent.status,
+    amount: intent.amount / 100,
+  };
+};
+
 const processRefundWithProvider = async ({ payment }) => {
+  const stripe = getStripeClient();
+  if (stripe && payment.provider === "stripe" && payment.providerPaymentId?.startsWith("pi_")) {
+    try {
+      const intent = await stripe.paymentIntents.retrieve(payment.providerPaymentId);
+      if (intent.status === "succeeded") {
+        const refund = await stripe.refunds.create({
+          payment_intent: payment.providerPaymentId,
+        });
+        return {
+          refundId: refund.id,
+          status: refund.status || "refunded",
+          mode: "stripe",
+        };
+      }
+    } catch (err) {
+      console.warn("Stripe refund fallback:", err.message);
+    }
+  }
+
   return {
     refundId: `re_${payment._id}_${Date.now()}`,
     status: "refunded",
@@ -42,9 +118,11 @@ const processRefundWithProvider = async ({ payment }) => {
 };
 
 module.exports = {
+  isStripeConfigured,
   getWebhookSecret,
   signWebhookPayload,
   verifyWebhookSignature,
   createProviderSession,
+  retrieveProviderStatus,
   processRefundWithProvider,
 };

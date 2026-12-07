@@ -102,6 +102,7 @@ const initiatePayment = async (orderId, userId, token, method) => {
 
   const session = await providerAdapter.createProviderSession({
     paymentId: payment._id,
+    orderId: order._id,
     amount: payment.amount,
     method,
   });
@@ -147,7 +148,10 @@ const initiatePayment = async (orderId, userId, token, method) => {
     });
   }
 
-  return payment;
+  return {
+    ...payment.toObject(),
+    ...(session.clientSecret ? { clientSecret: session.clientSecret } : {}),
+  };
 };
 
 // Server-side payment verification (adapter / webhook)

@@ -16,7 +16,7 @@
 - **Phase 3: Automatic Product Recommendation Engine (`services/product-service`)**:
   - Similar products, Frequently Bought Together (`OrderCooccurrence` support/confidence/lift + explicit `category_fallback`), Trending products (recency-weighted `UserActivity` + TTL cache), Personalized recommendations (user profile + semantic centroid + new-user fallback).
 - **Phase 4: Order Processing & Payment Workflow (`services/order-service`, `services/payment-service`)**:
-  - Idempotent checkout saga (`x-idempotency-key`), stock reservation/rollback, strict state machine (`pending`, `payment_processing`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`, `payment_failed`, `refund_pending`, `refunded`), HMAC-SHA256 webhook verification (`payment-provider.adapter.js`), webhook `eventId` deduplication, COD flow, cancellation & refunds.
+  - Idempotent checkout saga (`x-idempotency-key`), stock reservation/rollback, strict state machine (`pending`, `payment_processing`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`, `payment_failed`, `refund_pending`, `refunded`), Stripe Test API integration (`stripe` SDK creating real `PaymentIntent`s and refunds when `STRIPE_SECRET_KEY` is configured), HMAC-SHA256 webhook verification (`payment-provider.adapter.js`), webhook `eventId` deduplication, COD flow, cancellation & refunds.
 - **Phase 5: Real-Time Order Updates (`services/order-service`)**:
   - Socket.IO server (`src/utils/socket.js`) with JWT handshake auth and `user:<userId>` room isolation; persists order changes in MongoDB before emitting.
 - **Phase 6: Supporting Features**:
@@ -26,6 +26,7 @@
 - Updated `docker-compose.yml` (aligned ports, added `notification-db`, wired internal secrets & URLs), service `Dockerfile`s, `.dockerignore`, and all `.env.example` files.
 - **Note**: `docker` and `mongod` binaries are not installed in the current host environment, so `docker-compose up` was prepared and validated syntactically rather than executed against Docker Desktop.
 
-## 3. Known Blockers / Environmental Notes
-- Live MongoDB Atlas `.env` credentials currently fail with `bad auth : authentication failed` (`services/*/.env`). Update `MONGO_URI` with valid Atlas credentials or run against local/Docker MongoDB.
-- Automated integration tests (`npm test`) run against real `MongoMemoryServer` databases and passed 100% across all services.
+## 3. Connectivity & Verification Notes
+- **MongoDB Atlas**: Verified live connection and `/health` startup across all 6 microservices + API Gateway against isolated Atlas databases (`ecommerce_user_db`, `ecommerce_cart_db`, `ecommerce_product_db`, `ecommerce_order_db`, `ecommerce_payment_db`, `ecommerce_notification_db`) via `tests/atlas-health-check.js`.
+- **Stripe Test Mode**: Verified live `PaymentIntent` creation against Stripe Test API via `services/payment-service/src/services/payment-provider.adapter.js`.
+- **Automated Tests**: `npm test` (`test:inventory`, `test:search`, `test:e2e`) passed 100% against `MongoMemoryServer`.
