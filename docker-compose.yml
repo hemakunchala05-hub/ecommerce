@@ -1,167 +1,195 @@
-version: '3.8'
-
 services:
-  # MongoDB Databases (Isolated data volumes for each service)
   user-db:
-    image: mongo:latest
+    image: mongo:7
     container_name: ecommerce-user-db
-    restart: always
-    ports:
-      - "27018:27017"
+    restart: unless-stopped
     volumes:
       - user_data:/data/db
 
-  product-db:
-    image: mongo:latest
-    container_name: ecommerce-product-db
-    restart: always
-    ports:
-      - "27019:27017"
-    volumes:
-      - product_data:/data/db
-
   cart-db:
-    image: mongo:latest
+    image: mongo:7
     container_name: ecommerce-cart-db
-    restart: always
-    ports:
-      - "27020:27017"
+    restart: unless-stopped
     volumes:
       - cart_data:/data/db
 
+  product-db:
+    image: mongo:7
+    container_name: ecommerce-product-db
+    restart: unless-stopped
+    volumes:
+      - product_data:/data/db
+
   order-db:
-    image: mongo:latest
+    image: mongo:7
     container_name: ecommerce-order-db
-    restart: always
-    ports:
-      - "27021:27017"
+    restart: unless-stopped
     volumes:
       - order_data:/data/db
 
   payment-db:
-    image: mongo:latest
+    image: mongo:7
     container_name: ecommerce-payment-db
-    restart: always
-    ports:
-      - "27022:27017"
+    restart: unless-stopped
     volumes:
       - payment_data:/data/db
 
-  # Microservices
+  notification-db:
+    image: mongo:7
+    container_name: ecommerce-notification-db
+    restart: unless-stopped
+    volumes:
+      - notification_data:/data/db
+
   user-service:
     build:
       context: ./services/user-service
       dockerfile: Dockerfile
     container_name: ecommerce-user-service
-    restart: always
+    restart: unless-stopped
     ports:
       - "5001:5001"
     environment:
       - PORT=5001
+      - NODE_ENV=production
       - MONGO_URI=mongodb://user-db:27017/ecommerce_user_db
-      - JWT_SECRET=super_secret_jwt_key_here
+      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - JWT_EXPIRES_IN=1d
+      - PRODUCT_SERVICE_URL=http://product-service:5004
     depends_on:
       - user-db
-
-  product-service:
-    build:
-      context: ./services/product-service
-      dockerfile: Dockerfile
-    container_name: ecommerce-product-service
-    restart: always
-    ports:
-      - "5002:5002"
-    environment:
-      - PORT=5002
-      - MONGO_URI=mongodb://product-db:27017/ecommerce_product_db
-    depends_on:
-      - product-db
 
   cart-service:
     build:
       context: ./services/cart-service
       dockerfile: Dockerfile
     container_name: ecommerce-cart-service
-    restart: always
+    restart: unless-stopped
     ports:
-      - "5003:5003"
+      - "5002:5002"
     environment:
-      - PORT=5003
+      - PORT=5002
+      - NODE_ENV=production
       - MONGO_URI=mongodb://cart-db:27017/ecommerce_cart_db
-      - PRODUCT_SERVICE_URL=http://product-service:5002
+      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - PRODUCT_SERVICE_URL=http://product-service:5004
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
     depends_on:
       - cart-db
+      - product-service
+
+  product-service:
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+    container_name: ecommerce-product-service
+    restart: unless-stopped
+    ports:
+      - "5004:5004"
+    environment:
+      - PORT=5004
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://product-db:27017/ecommerce_product_db
+      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
+      - ORDER_SERVICE_URL=http://order-service:5005
+    depends_on:
+      - product-db
 
   order-service:
     build:
       context: ./services/order-service
       dockerfile: Dockerfile
     container_name: ecommerce-order-service
-    restart: always
+    restart: unless-stopped
     ports:
-      - "5004:5004"
+      - "5005:5005"
     environment:
-      - PORT=5004
+      - PORT=5005
+      - NODE_ENV=production
       - MONGO_URI=mongodb://order-db:27017/ecommerce_order_db
-      - CART_SERVICE_URL=http://cart-service:5003
-      - PRODUCT_SERVICE_URL=http://product-service:5002
-      - PAYMENT_SERVICE_URL=http://payment-service:5005
+      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
+      - CART_SERVICE_URL=http://cart-service:5002
+      - PRODUCT_SERVICE_URL=http://product-service:5004
+      - PAYMENT_SERVICE_URL=http://payment-service:5006
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5007
     depends_on:
       - order-db
+      - cart-service
+      - product-service
 
   payment-service:
     build:
       context: ./services/payment-service
       dockerfile: Dockerfile
     container_name: ecommerce-payment-service
-    restart: always
+    restart: unless-stopped
     ports:
-      - "5005:5005"
+      - "5006:5006"
     environment:
-      - PORT=5005
+      - PORT=5006
+      - NODE_ENV=production
       - MONGO_URI=mongodb://payment-db:27017/ecommerce_payment_db
+      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
+      - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET:-change_me_webhook_secret}
+      - ORDER_SERVICE_URL=http://order-service:5005
+      - PRODUCT_SERVICE_URL=http://product-service:5004
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5007
     depends_on:
       - payment-db
+      - order-service
 
   notification-service:
     build:
       context: ./services/notification-service
       dockerfile: Dockerfile
     container_name: ecommerce-notification-service
-    restart: always
+    restart: unless-stopped
     ports:
-      - "5006:5006"
+      - "5007:5007"
     environment:
-      - PORT=5006
+      - PORT=5007
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://notification-db:27017/ecommerce_notification_db
+      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
+      - EMAIL_SERVICE=${EMAIL_SERVICE:-gmail}
+      - EMAIL_USER=${EMAIL_USER:-mock_user}
+      - EMAIL_PASS=${EMAIL_PASS:-mock_pass}
+    depends_on:
+      - notification-db
 
-  # API Gateway
   api-gateway:
     build:
       context: ./api-gateway
       dockerfile: Dockerfile
     container_name: ecommerce-api-gateway
-    restart: always
+    restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "5003:5003"
     environment:
-      - PORT=8000
+      - PORT=5003
+      - NODE_ENV=production
       - USER_SERVICE_URL=http://user-service:5001
-      - PRODUCT_SERVICE_URL=http://product-service:5002
-      - CART_SERVICE_URL=http://cart-service:5003
-      - ORDER_SERVICE_URL=http://order-service:5004
-      - PAYMENT_SERVICE_URL=http://payment-service:5005
-      - NOTIFICATION_SERVICE_URL=http://notification-service:5006
+      - CART_SERVICE_URL=http://cart-service:5002
+      - PRODUCT_SERVICE_URL=http://product-service:5004
+      - ORDER_SERVICE_URL=http://order-service:5005
+      - PAYMENT_SERVICE_URL=http://payment-service:5006
+      - NOTIFICATION_SERVICE_URL=http://notification-service:5007
     depends_on:
       - user-service
-      - product-service
       - cart-service
+      - product-service
       - order-service
       - payment-service
       - notification-service
 
 volumes:
   user_data:
-  product_data:
   cart_data:
+  product_data:
   order_data:
   payment_data:
+  notification_data:

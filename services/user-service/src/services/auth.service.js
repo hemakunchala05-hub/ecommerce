@@ -2,34 +2,43 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/user.model");
 
+const createError = (message, statusCode) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+};
+
 const registerUser = async (name, email, password) => {
-  const existingUser = await User.findOne({ email });
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const existingUser = await User.findOne({ email: normalizedEmail });
 
   if (existingUser) {
-    throw new Error("User already exists");
+    throw createError("User already exists", 409);
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
   const user = await User.create({
-    name,
-    email,
+    name: String(name).trim(),
+    email: normalizedEmail,
     password: hashedPassword
   });
 
   return {
     id: user._id,
     name: user.name,
-    email: user.email
+    email: user.email,
+    role: user.role
   };
 };
 
 
 const loginUser = async (email, password) => {
-  const user = await User.findOne({ email });
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const user = await User.findOne({ email: normalizedEmail });
 
   if (!user) {
-    throw new Error("Invalid email or password");
+    throw createError("Invalid email or password", 401);
   }
 
   const isPasswordCorrect = await bcrypt.compare(
@@ -38,27 +47,28 @@ const loginUser = async (email, password) => {
   );
 
   if (!isPasswordCorrect) {
-    throw new Error("Invalid email or password");
+    throw createError("Invalid email or password", 401);
   }
 
   const token = jwt.sign(
-  {
-    userId: user._id,
-    email: user.email,
-    role: user.role
-  },
-  process.env.JWT_SECRET,
-  {
-    expiresIn: "1d"
-  }
-);
+    {
+      userId: user._id,
+      email: user.email,
+      role: user.role
+    },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: process.env.JWT_EXPIRES_IN || "1d"
+    }
+  );
 
   return {
     token,
     user: {
       id: user._id,
       name: user.name,
-      email: user.email
+      email: user.email,
+      role: user.role
     }
   };
 };
@@ -68,7 +78,7 @@ const getProfile = async (userId) => {
   const user = await User.findById(userId).select("-password");
 
   if (!user) {
-    throw new Error("User not found");
+    throw createError("User not found", 404);
   }
 
   return user;
@@ -79,24 +89,25 @@ const updateProfile = async (userId, name, email) => {
   const user = await User.findById(userId);
 
   if (!user) {
-    throw new Error("User not found");
+    throw createError("User not found", 404);
   }
 
   if (name) {
-    user.name = name;
+    user.name = String(name).trim();
   }
 
   if (email) {
+    const normalizedEmail = String(email).trim().toLowerCase();
     const existingUser = await User.findOne({
-      email,
+      email: normalizedEmail,
       _id: { $ne: userId }
     });
 
     if (existingUser) {
-      throw new Error("Email already in use");
+      throw createError("Email already in use", 409);
     }
 
-    user.email = email;
+    user.email = normalizedEmail;
   }
 
   await user.save();
@@ -104,7 +115,8 @@ const updateProfile = async (userId, name, email) => {
   return {
     id: user._id,
     name: user.name,
-    email: user.email
+    email: user.email,
+    role: user.role
   };
 };
 

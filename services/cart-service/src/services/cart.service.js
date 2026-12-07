@@ -119,6 +119,26 @@ const addToCart = async (userId, productId, quantity) => {
 
   await cart.save();
 
+  // Track cart_add activity in Product Service (non-blocking)
+  if (process.env.INTERNAL_SERVICE_SECRET) {
+    axios
+      .post(
+        `${PRODUCT_SERVICE_URL}/internal/recommendations/activity`,
+        {
+          userId: String(userId),
+          productId: String(product._id),
+          action: "cart_add",
+        },
+        {
+          headers: {
+            "x-internal-service-secret": process.env.INTERNAL_SERVICE_SECRET,
+          },
+          timeout: 3000,
+        }
+      )
+      .catch(() => {});
+  }
+
   return cart;
 };
 

@@ -44,6 +44,13 @@ const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
 
+        if (!email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and password are required'
+            });
+        }
+
         const result = await loginUserService(
             email,
             password
@@ -90,7 +97,7 @@ const getProfile = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({
+        res.status(error.statusCode || 500).json({
             success: false,
             message: error.message
         });
@@ -121,7 +128,7 @@ const updatedUser = await updateProfileService(
         });
 
     } catch (error) {
-        res.status(500).json({
+        res.status(error.statusCode || 500).json({
             success: false,
             message: error.message
         });

@@ -10,8 +10,13 @@ const createError = (message, statusCode) => {
 };
 
 const createTransporter = () => {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    throw createError("Email service is not configured", 503);
+  const isDummyUser =
+    !process.env.EMAIL_USER ||
+    process.env.EMAIL_USER === "mock_user" ||
+    process.env.EMAIL_USER.includes("example.com");
+
+  if (isDummyUser || !process.env.EMAIL_PASS) {
+    return null; // Development / test simulation mode
   }
 
   return nodemailer.createTransport({
@@ -33,16 +38,27 @@ const sendNotification = async ({
 }) => {
   const notification = await Notification.create({
     userId,
-    recipient,
+    recipient: recipient.toLowerCase().trim(),
     type,
     subject,
     message,
     status: "pending",
   });
 
-  try {
-    const transporter = createTransporter();
+  const transporter = createTransporter();
 
+  if (!transporter) {
+    // Simulated email delivery in development mode
+    console.log(
+      `[SIMULATED-EMAIL] To: ${recipient} | Subject: "${subject}" | Message: "${message}"`
+    );
+    notification.status = "sent";
+    notification.sentAt = new Date();
+    await notification.save();
+    return notification;
+  }
+
+  try {
     await transporter.sendMail({
       from: process.env.EMAIL_USER,
       to: recipient,
@@ -56,16 +72,44 @@ const sendNotification = async ({
 
     return notification;
   } catch (error) {
+    console.error("Nodemailer error:", error.message);
     notification.status = "failed";
     await notification.save();
 
     throw createError(
-      error.statusCode
-        ? error.message
-        : "Failed to send notification email",
+      error.statusCode ? error.message : "Failed to send notification email",
       error.statusCode || 502
     );
   }
+};
+
+// Handle internal microservice event
+const handleInternalEvent = async (eventData) => {
+  const { userId, type, orderId, paymentId, amount, status, message, recipient } = eventData;
+
+  let subject = "Store Notification";
+  let body = message;
+
+  if (type === "order_confirmation") {
+    subject = `Order Confirmation #${orderId}`;
+    body = body || `Thank you for your order! Order #${orderId} with ${eventData.itemCount || "multiple"} items (Total: $${amount}) has been received and is being processed.`;
+  } else if (type === "payment_update") {
+    subject = `Payment ${status ? status.toUpperCase() : "Update"} for Order #${orderId}`;
+    body = body || `Your payment of $${amount} for order #${orderId} has been marked as ${status}.`;
+  } else if (type === "order_status_update") {
+    subject = `Order #${orderId} Update: ${status}`;
+    body = body || `Your order #${orderId} status has changed to ${status}.`;
+  }
+
+  const targetRecipient = recipient || `customer-${userId}@example.com`;
+
+  return sendNotification({
+    userId,
+    recipient: targetRecipient,
+    type,
+    subject,
+    message: body,
+  });
 };
 
 // Retrieve notification history for a user
@@ -89,6 +133,7 @@ const getNotificationById = async (notificationId, userId) => {
 
 module.exports = {
   sendNotification,
+  handleInternalEvent,
   getUserNotifications,
   getNotificationById,
 };

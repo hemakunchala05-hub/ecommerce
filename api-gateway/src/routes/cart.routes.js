@@ -3,15 +3,19 @@ const axios = require("axios");
 
 const router = express.Router();
 
+const CART_SERVICE_URL =
+  process.env.CART_SERVICE_URL || "http://localhost:5002";
+
 // Get user's cart
 router.get("/", async (req, res) => {
   try {
     const response = await axios.get(
-      `${process.env.CART_SERVICE_URL}/cart`,
+      `${CART_SERVICE_URL}/cart`,
       {
         headers: {
           Authorization: req.headers.authorization,
         },
+        timeout: 10000,
       }
     );
 
@@ -32,12 +36,13 @@ router.get("/", async (req, res) => {
 router.post("/items", async (req, res) => {
   try {
     const response = await axios.post(
-      `${process.env.CART_SERVICE_URL}/cart/items`,
+      `${CART_SERVICE_URL}/cart/items`,
       req.body,
       {
         headers: {
           Authorization: req.headers.authorization,
         },
+        timeout: 10000,
       }
     );
 
@@ -58,12 +63,13 @@ router.post("/items", async (req, res) => {
 router.put("/items", async (req, res) => {
   try {
     const response = await axios.put(
-      `${process.env.CART_SERVICE_URL}/cart/items`,
+      `${CART_SERVICE_URL}/cart/items`,
       req.body,
       {
         headers: {
           Authorization: req.headers.authorization,
         },
+        timeout: 10000,
       }
     );
 
@@ -84,11 +90,12 @@ router.put("/items", async (req, res) => {
 router.delete("/items/:productId", async (req, res) => {
   try {
     const response = await axios.delete(
-      `${process.env.CART_SERVICE_URL}/cart/items/${req.params.productId}`,
+      `${CART_SERVICE_URL}/cart/items/${req.params.productId}`,
       {
         headers: {
           Authorization: req.headers.authorization,
         },
+        timeout: 10000,
       }
     );
 
@@ -109,11 +116,12 @@ router.delete("/items/:productId", async (req, res) => {
 router.delete("/", async (req, res) => {
   try {
     const response = await axios.delete(
-      `${process.env.CART_SERVICE_URL}/cart`,
+      `${CART_SERVICE_URL}/cart`,
       {
         headers: {
           Authorization: req.headers.authorization,
         },
+        timeout: 10000,
       }
     );
 

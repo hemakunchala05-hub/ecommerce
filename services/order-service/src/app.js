@@ -3,6 +3,7 @@ const cors = require("cors");
 const morgan = require("morgan");
 
 const orderRoutes = require("./routes/order.routes");
+const errorHandler = require("./middlewares/error.middleware");
 
 const app = express();
 
@@ -18,5 +19,7 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/orders", orderRoutes);
+
+app.use(errorHandler);
 
 module.exports = app;

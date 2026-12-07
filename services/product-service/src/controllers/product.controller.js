@@ -14,6 +14,8 @@ const createProduct = async (req, res) => {
       stock,
       discount,
       imageUrl,
+      tags,
+      lowStockThreshold,
     } = req.body;
 
     const product = await productService.createProduct(
@@ -24,7 +26,9 @@ const createProduct = async (req, res) => {
       price,
       stock,
       discount,
-      imageUrl
+      imageUrl,
+      tags,
+      lowStockThreshold
     );
 
     return res.status(201).json({
@@ -36,7 +40,7 @@ const createProduct = async (req, res) => {
     const statusCode =
       error.message === "Product already exists" ? 409 :
       error.message === "Name, type and brand are required" ? 400 :
-      error.pname === "ValidationError" ? 400 : 500;
+      error.name === "ValidationError" ? 400 : 500;
 
     return res.status(statusCode).json({
       success: false,
@@ -162,7 +166,7 @@ const deleteProduct = async (req, res) => {
 
 const reserveStock = async (req, res) => {
   try {
-    const { orderId, userId, items } = req.body;
+    const { orderId, userId, items, ttlMs } = req.body;
 
     if (
       !orderId ||
@@ -179,7 +183,8 @@ const reserveStock = async (req, res) => {
     const reservation = await productService.reserveStock(
       orderId,
       userId,
-      items
+      items,
+      ttlMs
     );
 
     return res.status(201).json({
@@ -189,13 +194,14 @@ const reserveStock = async (req, res) => {
     });
   } catch (error) {
     const statusCode =
-      error.message === "Reservation already exists for this order" ? 409 :
+      error.statusCode ||
+      (error.message === "Reservation already exists for this order" ? 409 :
       error.message === "Insufficient stock" ||
       error.message.startsWith("Insufficient stock for") ? 409 :
       error.message === "Invalid product ID" ||
       error.message === "Quantity must be a positive integer" ||
       error.message === "Order ID, user ID, and items are required" ? 400 :
-      error.message.includes("not found") ? 404 : 500;
+      error.message.includes("not found") ? 404 : 500);
 
     return res.status(statusCode).json({
       success: false,
@@ -227,9 +233,10 @@ const releaseStock = async (req, res) => {
     });
   } catch (error) {
     const statusCode =
-      error.message === "Stock reservation not found" ? 404 :
+      error.statusCode ||
+      (error.message === "Stock reservation not found" ? 404 :
       error.message === "Committed stock cannot be released" ? 409 :
-      500;
+      500);
 
     return res.status(statusCode).json({
       success: false,
@@ -239,6 +246,41 @@ const releaseStock = async (req, res) => {
 };
 
 
+const commitStock = async (req, res) => {
+  try {
+    const { orderId, userId } = req.body;
+
+    if (!orderId || !userId) {
+      return res.status(400).json({
+        success: false,
+        message: "Order ID and user ID are required",
+      });
+    }
+
+    const reservation = await productService.commitStock(
+      orderId,
+      userId
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Stock reservation committed successfully",
+      data: reservation,
+    });
+  } catch (error) {
+    const statusCode =
+      error.statusCode ||
+      (error.message === "Stock reservation not found" ? 404 :
+      error.message.includes("cannot be committed") ? 409 :
+      500);
+
+    return res.status(statusCode).json({
+      success: false,
+      message: error.message || "Failed to commit stock reservation",
+    });
+  }
+};
+
 module.exports = {
   createProduct,
   getAllProducts,
@@ -247,5 +289,6 @@ module.exports = {
   updateProduct,
   deleteProduct,
   reserveStock,
-  releaseStock
+  releaseStock,
+  commitStock,
 };

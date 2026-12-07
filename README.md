@@ -1,78 +1,123 @@
-# Scalable E-Commerce Platform (Microservices Architecture)
+# Intelligent E-Commerce Platform (Microservices Architecture)
 
-An enterprise-grade, scalable e-commerce backend built with **Node.js, Express, MongoDB (Mongoose), and Docker**.
-
----
-
-## 🏛 Architecture Overview
-
-Each microservice is an independent application with its own database, configuration, and runtime environment:
-
-```
-[ Client / Web App ]
-         │
-         ▼
- ┌────────────────┐
- │  API Gateway   │  (Port 8000)
- └───────┬────────┘
-         │
- ┌───────┴────────┬────────────────┬────────────────┬────────────────┬────────────────┐
- │                │                │                │                │                │
- ▼                ▼                ▼                ▼                ▼                ▼
-┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-│ User Service │ │Product Service││ Cart Service │ │Order Service │ │Payment Serv. │ │Notification  │
-│  Port: 5001  │ │  Port: 5002  │ │  Port: 5003  │ │  Port: 5004  │ │  Port: 5005  │ │  Port: 5006  │
-└──────┬───────┘ └──────┬───────┘ └──────┬───────┘ └──────┬───────┘ └──────┬───────┘ └──────┬───────┘
-       │                │                │                │                │                │
-       ▼                ▼                ▼                ▼                ▼                ▼
-   MongoDB          MongoDB          MongoDB          MongoDB          MongoDB          MongoDB
-   (users_db)       (products_db)    (carts_db)       (orders_db)      (payments_db)    (notifs_db)
-```
+An e-commerce backend built with **Node.js, Express, MongoDB (Mongoose), Socket.IO, Fuse.js, `@huggingface/transformers` (`Xenova/all-MiniLM-L6-v2`), Nodemailer, and Docker**.
 
 ---
 
-## 🚀 Services & Port Mapping
+## Architecture Overview
 
-| Service | Port | Description | Database |
+```mermaid
+flowchart LR
+    Client[Client / Frontend / WebSocket] -->|HTTP| GW[API Gateway :5003]
+    Client -->|Socket.IO JWT| OS[Order Service :5005]
+
+    GW -->|/users| US[User Service :5001]
+    GW -->|/cart| CS[Cart Service :5002]
+    GW -->|/products| PS[Product Service :5004]
+    GW -->|/orders| OS
+    GW -->|/payments| PAY[Payment Service :5006]
+    GW -->|/notifications| NS[Notification Service :5007]
+
+    CS -->|HTTP| PS
+    OS -->|HTTP + Internal Auth| CS
+    OS -->|Reserve / Release / Co-occurrence| PS
+    OS -->|Internal Events| NS
+    PAY -->|Verify Order / Status| OS
+    PAY -->|Commit / Release Stock| PS
+    PAY -->|Internal Events| NS
+    PS -->|Purchase Verification| OS
+```
+
+---
+
+## Port Allocation & Services
+
+| Service | Port | Responsibility | Database |
 | :--- | :--- | :--- | :--- |
-| **API Gateway** | `8000` | Entry point, routing, auth delegation | N/A |
-| **User Service** | `5001` | Auth (JWT), registration, profiles | `mongodb://localhost:27017/ecommerce_user_db` |
-| **Product Service** | `5002` | Catalog, inventory, categories | `mongodb://localhost:27017/ecommerce_product_db` |
-| **Cart Service** | `5003` | User shopping carts | `mongodb://localhost:27017/ecommerce_cart_db` |
-| **Order Service** | `5004` | Checkout, order tracking, history | `mongodb://localhost:27017/ecommerce_order_db` |
-| **Payment Service** | `5005` | Payment processing & webhooks | `mongodb://localhost:27017/ecommerce_payment_db` |
-| **Notification Service** | `5006` | Email & SMS notifications | `mongodb://localhost:27017/ecommerce_notification_db` |
+| **User Service** | `5001` | Registration, login, JWT, profile, wishlist | `ecommerce_user_db` |
+| **Cart Service** | `5002` | User-isolated shopping cart, stock/price validation | `ecommerce_cart_db` |
+| **API Gateway** | `5003` | Centralized REST routing, header forwarding, timeouts | N/A |
+| **Product Service** | `5004` | Catalog, atomic inventory locking & expiration, hybrid search, 4 recommendation engines, verified reviews | `ecommerce_product_db` |
+| **Order Service** | `5005` | Idempotent checkout saga, lifecycle state machine, cancellation, Socket.IO real-time updates, admin analytics | `ecommerce_order_db` |
+| **Payment Service** | `5006` | Payment initiation, sandbox/provider adapter, HMAC-SHA256 webhook verification, COD, refunds | `ecommerce_payment_db` |
+| **Notification Service** | `5007` | Authenticated internal event emails (Nodemailer / dev console fallback) & notification history | `ecommerce_notification_db` |
 
 ---
 
-## 🛠 Project Rules & Principles
+## Key Capabilities
 
-1. **Service Independence**: Treat each service like its own company. It has its own `package.json`, `.env`, database, and tests.
-2. **Strict Network Isolation**: No service may `require()` or import another service's files directly. Communication occurs exclusively over HTTP (REST) or message queues.
-3. **Build Order**:
-   - Phase 0: Project Foundation (Current)
-   - Phase 1: User Service
-   - Phase 2: Product Catalog Service
-   - Phase 3: Shopping Cart Service
-   - Phase 4: Order Service
-   - Phase 5: Payment Service
-   - Phase 6: Notification Service & API Gateway
+1. **Atomic Inventory Locking & Expiration (`services/product-service`)**:
+   - Maintains `Total = Available (stock) + Reserved (reservedStock) + Sold (soldStock)`.
+   - Conditional `$gte` atomic updates prevent overselling under concurrent checkout requests.
+   - `StockReservation` tracks `reserved`, `committed`, `released`, `expired` with `expiresAt` and an automated background expiration worker (`server.js`).
+   - Full `InventoryMovement` audit trail and admin inventory endpoints.
+
+2. **Intelligent Hybrid Product Search (`services/product-service`)**:
+   - **Keyword**: tokenized case-insensitive scoring across `pname`, `brand`, `type`, `tags`, `description`.
+   - **Fuzzy**: `fuse.js` approximate matching for typos (`"Nkie shoes"`, `"Headfone"`, `"Bluetoth speaker"`).
+   - **Semantic**: local 384-dim embeddings via `Xenova/all-MiniLM-L6-v2` (`@huggingface/transformers`) with cosine similarity.
+   - Configurable hybrid scoring (`FinalScore = w1*Keyword + w2*Fuzzy + w3*Semantic`), filters, sorting, pagination, autocomplete, popular searches, and authenticated search history.
+
+3. **Automatic Product Recommendation Engine (`services/product-service`)**:
+   - **Similar Products**: weighted category, brand, price proximity, tag overlap, and semantic cosine similarity.
+   - **Frequently Bought Together**: association rules (`support`, `confidence`, `lift`) computed from confirmed order co-occurrences, with explicit `category_fallback` for sparse catalogs.
+   - **Trending Products**: recency-decayed interaction scores (`purchase`, `cart_add`, `view`) with TTL caching.
+   - **Personalized Recommendations**: content-based + semantic centroid user profiles, with trending fallback for new users.
+
+4. **Order Lifecycle, Payment Adapter & Real-Time Updates**:
+   - Idempotent checkout (`x-idempotency-key`), Saga rollback on failure, strict state-machine transitions (`pending`, `payment_processing`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`, `payment_failed`, `refund_pending`, `refunded`).
+   - Payment adapter with HMAC-SHA256 webhook verification (`x-webhook-signature`), `eventId` deduplication, COD flow, and refunds.
+   - Socket.IO server in `order-service` with JWT handshake authentication and strict `user:<userId>` room isolation.
+
+5. **Supporting Features**:
+   - Wishlist (`/users/wishlist`) with product validation and duplicate prevention.
+   - Verified-purchaser product reviews & ratings (`/products/:id/reviews`).
+   - Admin analytics (`/orders/admin/analytics`, `/products/analytics/overview`).
 
 ---
 
-## 💻 Running the Services
+## Environment Setup & Running Locally
 
-### Option 1: Using Docker Compose
+1. Copy `.env.example` to `.env` inside `api-gateway/` and each `services/*/` directory and set matching `JWT_SECRET`, `INTERNAL_SERVICE_SECRET`, `PAYMENT_WEBHOOK_SECRET`, and valid `MONGO_URI` values.
+2. Install dependencies:
+   ```bash
+   npm run install:all
+   ```
+3. Run services individually (or via Docker Compose once Docker & MongoDB are available):
+   ```bash
+   npm run dev:user
+   npm run dev:cart
+   npm run dev:product
+   npm run dev:order
+   npm run dev:payment
+   npm run dev:notification
+   npm run dev:gateway
+   ```
+4. Docker Compose:
+   ```bash
+   docker-compose up --build
+   ```
+
+---
+
+## Testing
+
+The automated test suite runs against real `MongoMemoryServer` instances and boots all 6 microservices + API Gateway + Socket.IO clients:
+
 ```bash
-# Start all microservices and databases
-docker-compose up --build
+npm test
 ```
 
-### Option 2: Running Individual Services Locally
-Navigate into any service folder:
-```bash
-cd services/user-service
-cp .env.example .env
-npm install
-npm run dev
-```
+Individual suites:
+- `npm run test:inventory` — Concurrent stock locking, rollback, commit, release, TTL expiration, admin inventory.
+- `npm run test:search` — Keyword, fuzzy, semantic (`all-MiniLM-L6-v2`), hybrid search, autocomplete, and all 4 recommendation engines.
+- `npm run test:e2e` — Full end-to-end checkout, HMAC webhooks, Socket.IO room isolation, cancellation, refunds, notifications, wishlist, reviews, and analytics through API Gateway.
+
+---
+
+## Known Limitations & Simulation Notes
+
+- **Payment Provider**: Configured with a local Sandbox/Testing adapter (`payment-provider.adapter.js`) and HMAC-SHA256 webhook verification when live `STRIPE_SECRET_KEY` credentials are not set.
+- **Email Delivery**: Uses Nodemailer when real `EMAIL_USER` / `EMAIL_PASS` credentials are configured; otherwise falls back to simulated console delivery (`[SIMULATED-EMAIL]`) in development/test environments.
+- **MongoDB Atlas Credentials**: Current local `.env` files point to an Atlas cluster that returned `bad auth : authentication failed` during connectivity testing; update `MONGO_URI` in each service's `.env` with valid Atlas credentials or a local `mongod` URI before starting services manually.
+- **Redis Caching**: Recommendation caching currently uses an in-memory TTL cache with automatic invalidation rather than an external Redis server.

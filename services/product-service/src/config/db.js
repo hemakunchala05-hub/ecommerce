@@ -6,6 +6,11 @@ const connectDB = async () => {
     console.log(`[PRODUCT-SERVICE] MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
     console.error(`[PRODUCT-SERVICE] DB Connection Error: ${error.message}`);
+    if (error.message && (error.message.includes("alert number 80") || error.message.includes("ECONNREFUSED"))) {
+      console.error(
+        "NOTE: If connecting to MongoDB Atlas, ensure your current public IP is whitelisted in Atlas Network Access."
+      );
+    }
     process.exit(1);
   }
 };

@@ -2,27 +2,33 @@
 
 const {
   sendNotification,
+  handleInternalEvent,
   getUserNotifications,
   getNotificationById,
 } = require("../services/notification.service");
 
-// Send a notification
+const validTypes = [
+  "order_confirmation",
+  "payment_update",
+  "order_status_update",
+];
+
+// Send a notification (restricted to authenticated user's own email unless admin)
 const sendNotificationController = async (req, res) => {
   try {
     const { recipient, type, subject, message } = req.body;
 
-    if (!recipient || !type || !subject || !message) {
+    const targetRecipient =
+      req.user.role === "admin" && recipient
+        ? recipient
+        : req.user.email;
+
+    if (!targetRecipient || !type || !subject || !message) {
       return res.status(400).json({
         success: false,
-        message: "Recipient, type, subject, and message are required",
+        message: "Type, subject, message, and a valid recipient are required",
       });
     }
-
-    const validTypes = [
-      "order_confirmation",
-      "payment_update",
-      "order_status_update",
-    ];
 
     if (!validTypes.includes(type)) {
       return res.status(400).json({
@@ -33,7 +39,7 @@ const sendNotificationController = async (req, res) => {
 
     const notification = await sendNotification({
       userId: req.user.id,
-      recipient,
+      recipient: targetRecipient,
       type,
       subject,
       message,
@@ -50,6 +56,42 @@ const sendNotificationController = async (req, res) => {
     return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || "Failed to send notification",
+    });
+  }
+};
+
+// Handle internal microservice events
+const handleInternalEventController = async (req, res) => {
+  try {
+    const { userId, type } = req.body;
+
+    if (!userId || !type) {
+      return res.status(400).json({
+        success: false,
+        message: "userId and type are required",
+      });
+    }
+
+    if (!validTypes.includes(type)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid notification type",
+      });
+    }
+
+    const notification = await handleInternalEvent(req.body);
+
+    return res.status(201).json({
+      success: true,
+      message: "Internal notification processed",
+      data: notification,
+    });
+  } catch (error) {
+    console.error("Internal notification error:", error.message);
+
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to process internal notification",
     });
   }
 };
@@ -98,6 +140,7 @@ const getNotificationByIdController = async (req, res) => {
 
 module.exports = {
   sendNotificationController,
+  handleInternalEventController,
   getUserNotificationsController,
   getNotificationByIdController,
 };

@@ -3,6 +3,8 @@
 const StockReservation = require("../models/stock-reservation.model");
 const Product = require("../models/product.model");
 const mongoose = require("mongoose");
+const inventoryService = require("./inventory.service");
+const { generateEmbedding, buildProductEmbeddingText } = require("../utils/embeddings");
 
 // Escape special characters before using user input in a regex
 const escapeRegex = (value) => {
@@ -51,7 +53,9 @@ const createProduct = async (
   price,
   stock,
   discount = 0,
-  imageUrl
+  imageUrl,
+  tags = [],
+  lowStockThreshold = 5
 ) => {
   // Validate identity fields before using trim()
   if (
@@ -75,6 +79,25 @@ const createProduct = async (
     throw new Error("Product already exists");
   }
 
+  const normalizedTags = Array.isArray(tags)
+    ? tags.map((t) => String(t).trim()).filter(Boolean)
+    : [];
+
+  let embedding = [];
+  try {
+    embedding = await generateEmbedding(
+      buildProductEmbeddingText({
+        pname: pname.trim(),
+        type: type.trim(),
+        brand: brand.trim(),
+        description,
+        tags: normalizedTags,
+      })
+    );
+  } catch (err) {
+    console.warn("Embedding generation skipped on create:", err.message);
+  }
+
   const product = await Product.create({
     pname: pname.trim(),
     type: type.trim(),
@@ -84,9 +107,27 @@ const createProduct = async (
     stock,
     discount,
     imageUrl,
+    tags: normalizedTags,
+    lowStockThreshold,
+    embedding,
   });
 
-  return product;
+  await inventoryService.recordMovements([
+    {
+      productId: product._id,
+      type: "initial",
+      quantity: product.stock,
+      previousAvailable: 0,
+      newAvailable: product.stock,
+      previousReserved: 0,
+      newReserved: 0,
+      reason: "Initial product creation",
+    },
+  ]);
+
+  const obj = product.toObject();
+  delete obj.embedding;
+  return obj;
 };
 
 
@@ -147,6 +188,8 @@ const updateProduct = async (id, updateData) => {
     "stock",
     "discount",
     "imageUrl",
+    "tags",
+    "lowStockThreshold",
   ];
 
   const fieldsToUpdate = Object.keys(updateData);
@@ -200,6 +243,28 @@ const updateProduct = async (id, updateData) => {
     brand: brand.trim(),
   };
 
+  if (
+    updateData.pname ||
+    updateData.type ||
+    updateData.brand ||
+    updateData.description ||
+    updateData.tags
+  ) {
+    try {
+      safeUpdateData.embedding = await generateEmbedding(
+        buildProductEmbeddingText({
+          pname: safeUpdateData.pname,
+          type: safeUpdateData.type,
+          brand: safeUpdateData.brand,
+          description: updateData.description ?? currentProduct.description,
+          tags: updateData.tags ?? currentProduct.tags,
+        })
+      );
+    } catch (err) {
+      console.warn("Embedding refresh skipped on update:", err.message);
+    }
+  }
+
   const updatedProduct = await Product.findByIdAndUpdate(
     id,
     { $set: safeUpdateData },
@@ -227,151 +292,14 @@ const deleteProduct = async (id) => {
 };
 
 
-/**
- * Atomically reserve stock for an order.
- * Returns the updated product if enough stock exists.
- */
+const reserveStock = (orderId, userId, items, ttlMs) =>
+  inventoryService.reserveStock(orderId, userId, items, ttlMs);
 
-const reserveStock = async (orderId, userId, items) => {
-  if (
-    !orderId ||
-    !userId ||
-    !Array.isArray(items) ||
-    items.length === 0
-  ) {
-    throw new Error("Order ID, user ID, and items are required");
-  }
+const releaseStock = (orderId, userId, targetStatus) =>
+  inventoryService.releaseStock(orderId, userId, targetStatus);
 
-  const existing = await StockReservation.findOne({ orderId });
-
-  if (existing) {
-    throw new Error("Reservation already exists for this order");
-  }
-
-  const normalizedItems = items.map((item) => {
-    validateProductId(item.productId);
-
-    if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-      throw new Error("Quantity must be a positive integer");
-    }
-
-    return {
-      productId: item.productId,
-      quantity: item.quantity,
-    };
-  });
-
-  const reservedItems = [];
-
-  try {
-    for (const item of normalizedItems) {
-      const product = await Product.findOneAndUpdate(
-        {
-          _id: item.productId,
-          stock: { $gte: item.quantity },
-        },
-        {
-          $inc: { stock: -item.quantity },
-        },
-        {
-          new: true,
-          runValidators: true,
-        }
-      );
-
-      if (!product) {
-        const exists = await Product.exists({ _id: item.productId });
-
-        if (!exists) {
-          throw new Error(`Product ${item.productId} not found`);
-        }
-
-        throw new Error(`Insufficient stock for ${product?.pname || item.productId}`);
-      }
-
-      reservedItems.push(item);
-    }
-
-    const reservation = await StockReservation.create({
-      orderId: String(orderId),
-      userId: String(userId),
-      items: normalizedItems,
-      status: "reserved",
-    });
-
-    return reservation;
-  } catch (error) {
-    // Restore stock already decremented during this attempt
-    for (const item of reservedItems.reverse()) {
-      await Product.updateOne(
-        { _id: item.productId },
-        { $inc: { stock: item.quantity } }
-      );
-    }
-
-    throw error;
-  }
-};
-
-const releaseStock = async (orderId, userId) => {
-  const reservation = await StockReservation.findOne({
-    orderId: String(orderId),
-    userId: String(userId),
-  });
-
-  if (!reservation) {
-    throw new Error("Stock reservation not found");
-  }
-
-  if (reservation.status === "released") {
-    return reservation;
-  }
-
-  if (reservation.status === "committed") {
-    throw new Error("Committed stock cannot be released");
-  }
-
-  // Claim the release so concurrent requests cannot both restore stock
-  const claimedReservation = await StockReservation.findOneAndUpdate(
-    {
-      _id: reservation._id,
-      status: "reserved",
-    },
-    {
-      $set: { status: "released" },
-    },
-    {
-      new: true,
-    }
-  );
-
-  if (!claimedReservation) {
-    const latest = await StockReservation.findById(reservation._id);
-
-    if (latest?.status === "released") {
-      return latest;
-    }
-
-    throw new Error("Reservation could not be released");
-  }
-
-  try {
-    for (const item of claimedReservation.items) {
-      await Product.updateOne(
-        { _id: item.productId },
-        { $inc: { stock: item.quantity } }
-      );
-    }
-
-    return claimedReservation;
-  } catch (error) {
-    // Keep the reservation marked released only if all stock updates succeed.
-    // Production implementation will need a MongoDB transaction/outbox or
-    // a recoverable release state to handle partial failures safely.
-    throw error;
-  }
-};
-
+const commitStock = (orderId, userId) =>
+  inventoryService.commitStock(orderId, userId);
 
 module.exports = {
   createProduct,
@@ -381,5 +309,6 @@ module.exports = {
   updateProduct,
   deleteProduct,
   reserveStock,
-  releaseStock
+  releaseStock,
+  commitStock,
 };

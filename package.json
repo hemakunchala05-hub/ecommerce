@@ -20,7 +20,11 @@
     "dev:order": "cd services/order-service && npm run dev",
     "dev:payment": "cd services/payment-service && npm run dev",
     "dev:notification": "cd services/notification-service && npm run dev",
-    "start": "cd services/user-service && npm run dev"
+    "start": "cd services/user-service && npm run dev",
+    "test:inventory": "NODE_PATH=./services/product-service/node_modules:./node_modules node tests/phase1-inventory.test.js",
+    "test:search": "NODE_PATH=./services/product-service/node_modules:./node_modules node tests/phase2-3-search-rec.test.js",
+    "test:e2e": "NODE_PATH=./services/user-service/node_modules:./node_modules node tests/e2e-full-system.test.js",
+    "test": "npm run test:inventory && npm run test:search && npm run test:e2e"
   },
   "keywords": [
     "microservices",
@@ -31,5 +35,11 @@
     "docker"
   ],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "devDependencies": {
+    "axios": "^1.22.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb-memory-server": "^11.4.0",
+    "socket.io-client": "^4.8.4"
+  }
 }

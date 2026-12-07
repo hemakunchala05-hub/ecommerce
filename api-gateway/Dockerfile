@@ -7,6 +7,6 @@ RUN npm install --production
 
 COPY . .
 
-EXPOSE 8000
+EXPOSE 5003
 
 CMD ["npm", "start"]

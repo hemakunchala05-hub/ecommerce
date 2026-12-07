@@ -11,6 +11,7 @@ const {
     updateProfile
 } = require("../controllers/user.controller");
 
+const wishlistController = require("../controllers/wishlist.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 const authenticateUser = require("../middlewares/auth.middleware");
 
@@ -21,5 +22,9 @@ router.post("/login", loginUser);
 
 router.get("/profile", authMiddleware, getProfile);
 router.put("/profile", authenticateUser, updateProfile);
+
+router.get("/wishlist", authenticateUser, wishlistController.getWishlist);
+router.post("/wishlist", authenticateUser, wishlistController.addToWishlist);
+router.delete("/wishlist/:productId", authenticateUser, wishlistController.removeFromWishlist);
 
 module.exports = router;

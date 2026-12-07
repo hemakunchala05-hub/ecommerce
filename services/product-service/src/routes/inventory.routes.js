@@ -17,4 +17,10 @@ router.post(
   productController.releaseStock
 );
 
+router.post(
+  "/commit",
+  authenticateInternalService,
+  productController.commitStock
+);
+
 module.exports = router;
