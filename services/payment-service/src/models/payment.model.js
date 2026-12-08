@@ -5,7 +5,6 @@ const paymentSchema = new mongoose.Schema(
     orderId: {
       type: mongoose.Schema.Types.ObjectId,
       required: true,
-      index: true,
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -16,6 +15,12 @@ const paymentSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+    currency: {
+      type: String,
+      default: "usd",
+      lowercase: true,
+      trim: true,
     },
     method: {
       type: String,
@@ -31,6 +36,11 @@ const paymentSchema = new mongoose.Schema(
     provider: {
       type: String,
       enum: ["sandbox", "stripe", "razorpay", "cod"],
+      default: "sandbox",
+    },
+    mode: {
+      type: String,
+      enum: ["sandbox", "stripe_test", "stripe_live", "cod"],
       default: "sandbox",
     },
     providerPaymentId: {
@@ -50,6 +60,60 @@ const paymentSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+
+    refundRequest: {
+      status: {
+        type: String,
+        enum: ["none", "requested", "approved", "rejected", "completed"],
+        default: "none",
+        index: true,
+      },
+      reason: {
+        type: String,
+        default: null,
+      },
+      requestedAt: {
+        type: Date,
+        default: null,
+      },
+      reviewedAt: {
+        type: Date,
+        default: null,
+      },
+      reviewedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        default: null,
+      },
+      adminNote: {
+        type: String,
+        default: null,
+      },
+    },
+
+    refundProcessing: {
+      type: Boolean,
+      default: false,
+    },
+
+    reconciliation: {
+      orderSynced: {
+        type: Boolean,
+        default: false,
+      },
+      inventorySynced: {
+        type: Boolean,
+        default: false,
+      },
+      lastSyncError: {
+        type: String,
+        default: null,
+      },
+      lastSyncAttemptAt: {
+        type: Date,
+        default: null,
+      },
+    },
+
     webhookEventIds: {
       type: [String],
       default: [],
@@ -58,6 +122,14 @@ const paymentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const Payment = mongoose.model("Payment", paymentSchema);
+paymentSchema.index(
+  { orderId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: { $in: ["pending", "success"] } },
+  }
+);
+
+const Payment = mongoose.models.Payment || mongoose.model("Payment", paymentSchema);
 
 module.exports = Payment;

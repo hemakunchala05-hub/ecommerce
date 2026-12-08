@@ -6,136 +6,46 @@ const router = express.Router();
 const CART_SERVICE_URL =
   process.env.CART_SERVICE_URL || "http://localhost:5002";
 
-// Get user's cart
-router.get("/", async (req, res) => {
+const forwardCart = (method, pathBuilder, timeout = 10000) => async (req, res) => {
   try {
-    const response = await axios.get(
-      `${CART_SERVICE_URL}/cart`,
-      {
-        headers: {
-          Authorization: req.headers.authorization,
-        },
-        timeout: 10000,
-      }
-    );
+    const headers = {};
+    if (req.headers.authorization) {
+      headers.Authorization = req.headers.authorization;
+    }
 
+    const config = {
+      method,
+      url: `${CART_SERVICE_URL}${pathBuilder(req)}`,
+      params: req.query,
+      headers,
+      timeout,
+    };
+
+    if (["post", "put", "patch"].includes(method)) {
+      config.data = req.body;
+    }
+
+    const response = await axios(config);
     return res.status(response.status).json(response.data);
   } catch (error) {
     if (error.response) {
       return res.status(error.response.status).json(error.response.data);
     }
-
-    return res.status(503).json({
+    const status = error.code === "ECONNABORTED" ? 504 : 503;
+    return res.status(status).json({
       success: false,
-      message: "Cart service is unavailable",
+      message:
+        status === 504
+          ? "Cart service timed out"
+          : "Cart service is unavailable",
     });
   }
-});
+};
 
-// Add item to cart
-router.post("/items", async (req, res) => {
-  try {
-    const response = await axios.post(
-      `${CART_SERVICE_URL}/cart/items`,
-      req.body,
-      {
-        headers: {
-          Authorization: req.headers.authorization,
-        },
-        timeout: 10000,
-      }
-    );
-
-    return res.status(response.status).json(response.data);
-  } catch (error) {
-    if (error.response) {
-      return res.status(error.response.status).json(error.response.data);
-    }
-
-    return res.status(503).json({
-      success: false,
-      message: "Cart service is unavailable",
-    });
-  }
-});
-
-// Update cart item quantity
-router.put("/items", async (req, res) => {
-  try {
-    const response = await axios.put(
-      `${CART_SERVICE_URL}/cart/items`,
-      req.body,
-      {
-        headers: {
-          Authorization: req.headers.authorization,
-        },
-        timeout: 10000,
-      }
-    );
-
-    return res.status(response.status).json(response.data);
-  } catch (error) {
-    if (error.response) {
-      return res.status(error.response.status).json(error.response.data);
-    }
-
-    return res.status(503).json({
-      success: false,
-      message: "Cart service is unavailable",
-    });
-  }
-});
-
-// Remove item from cart
-router.delete("/items/:productId", async (req, res) => {
-  try {
-    const response = await axios.delete(
-      `${CART_SERVICE_URL}/cart/items/${req.params.productId}`,
-      {
-        headers: {
-          Authorization: req.headers.authorization,
-        },
-        timeout: 10000,
-      }
-    );
-
-    return res.status(response.status).json(response.data);
-  } catch (error) {
-    if (error.response) {
-      return res.status(error.response.status).json(error.response.data);
-    }
-
-    return res.status(503).json({
-      success: false,
-      message: "Cart service is unavailable",
-    });
-  }
-});
-
-// Clear user's cart
-router.delete("/", async (req, res) => {
-  try {
-    const response = await axios.delete(
-      `${CART_SERVICE_URL}/cart`,
-      {
-        headers: {
-          Authorization: req.headers.authorization,
-        },
-        timeout: 10000,
-      }
-    );
-
-    return res.status(response.status).json(response.data);
-  } catch (error) {
-    if (error.response) {
-      return res.status(error.response.status).json(error.response.data);
-    }
-
-    return res.status(503).json({
-      success: false,
-      message: "Cart service is unavailable",
-    });
-  }
-});
+router.get("/", forwardCart("get", () => "/cart"));
+router.post("/items", forwardCart("post", () => "/cart/items"));
+router.put("/items", forwardCart("put", () => "/cart/items"));
+router.delete("/items/:productId", forwardCart("delete", (req) => `/cart/items/${req.params.productId}`));
+router.delete("/", forwardCart("delete", () => "/cart"));
 
 module.exports = router;

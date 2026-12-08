@@ -1,8 +1,13 @@
 const {
   initiatePayment,
   verifyPayment,
-  processWebhook,
-  refundPayment,
+  processStripeWebhook,
+  processSandboxWebhook,
+  requestRefund,
+  getRefundRequests,
+  approveRefund,
+  rejectRefund,
+  reconcilePayment,
   getUserPayments,
   getPaymentsByOrderId,
   getPaymentById,
@@ -39,22 +44,11 @@ const initiatePaymentController = async (req, res) => {
 
 const verifyPaymentController = async (req, res) => {
   try {
-    const { status, transactionId } = req.body;
-    if (!status) {
-      return res.status(400).json({
-        success: false,
-        message: "Payment status ('success' or 'failed') is required",
-      });
-    }
-
-    const payment = await verifyPayment(req.params.id, req.user.id, {
-      status,
-      transactionId,
-    });
+    const payment = await verifyPayment(req.params.id, req.user.id);
 
     return res.status(200).json({
       success: true,
-      message: `Payment marked as ${status}`,
+      message: `Payment status is ${payment.status}`,
       data: payment,
     });
   } catch (error) {
@@ -66,29 +60,133 @@ const verifyPaymentController = async (req, res) => {
   }
 };
 
-const refundPaymentController = async (req, res) => {
+const requestRefundController = async (req, res) => {
   try {
     const { reason } = req.body;
-    const payment = await refundPayment(req.params.id, req.user.id, reason);
 
-    return res.status(200).json({
+    const payment = await requestRefund(
+      req.params.id,
+      req.user.id,
+      reason
+    );
+
+    return res.status(201).json({
       success: true,
-      message: "Payment refunded successfully",
+      message: "Refund request submitted for admin approval",
       data: payment,
     });
   } catch (error) {
-    console.error("Refund payment error:", error.message);
     return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Failed to process refund",
+      message: error.message,
     });
   }
 };
 
-const webhookController = async (req, res) => {
+const getRefundRequestsController = async (req, res) => {
+  try {
+    const requests = await getRefundRequests(req.query?.status);
+
+    return res.status(200).json({
+      success: true,
+      count: requests.length,
+      data: requests,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const approveRefundController = async (req, res) => {
+  try {
+    const { adminNote } = req.body || {};
+
+    const payment = await approveRefund(
+      req.params.id,
+      req.user.id,
+      adminNote || ""
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: payment.simulated
+        ? "Refund approved and simulated in sandbox mode"
+        : "Refund approved and processed",
+      data: payment,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const rejectRefundController = async (req, res) => {
+  try {
+    const { adminNote } = req.body || {};
+
+    const payment = await rejectRefund(
+      req.params.id,
+      req.user.id,
+      adminNote
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Refund request rejected",
+      data: payment,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const reconcilePaymentController = async (req, res) => {
+  try {
+    const payment = await reconcilePayment(req.params.id);
+    return res.status(200).json({
+      success: true,
+      message: "Payment reconciliation completed",
+      data: payment,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to reconcile payment",
+    });
+  }
+};
+
+const stripeWebhookController = async (req, res) => {
+  try {
+    const signature = req.headers["stripe-signature"];
+    const result = await processStripeWebhook(req.rawBody, signature);
+
+    return res.status(200).json({
+      received: true,
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    console.error("Stripe webhook error:", error.message);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Stripe webhook processing failed",
+    });
+  }
+};
+
+const sandboxWebhookController = async (req, res) => {
   try {
     const signature = req.headers["x-webhook-signature"];
-    const payment = await processWebhook(req.body, signature);
+    const payment = await processSandboxWebhook(req.rawBody || req.body, signature);
 
     return res.status(200).json({
       received: true,
@@ -96,12 +194,25 @@ const webhookController = async (req, res) => {
       data: payment,
     });
   } catch (error) {
-    console.error("Webhook processing error:", error.message);
+    console.error("Sandbox webhook error:", error.message);
     return res.status(error.statusCode || 500).json({
       success: false,
-      message: error.message || "Webhook processing failed",
+      message: error.message || "Sandbox webhook processing failed",
     });
   }
+};
+
+const webhookController = async (req, res) => {
+  if (req.headers["stripe-signature"]) {
+    return stripeWebhookController(req, res);
+  }
+  if (process.env.NODE_ENV !== "production" && req.headers["x-webhook-signature"]) {
+    return sandboxWebhookController(req, res);
+  }
+  return res.status(401).json({
+    success: false,
+    message: "Missing valid webhook signature",
+  });
 };
 
 const getUserPaymentsController = async (req, res) => {
@@ -156,7 +267,13 @@ const getPaymentByIdController = async (req, res) => {
 module.exports = {
   initiatePaymentController,
   verifyPaymentController,
-  refundPaymentController,
+  requestRefundController,
+  getRefundRequestsController,
+  approveRefundController,
+  rejectRefundController,
+  reconcilePaymentController,
+  stripeWebhookController,
+  sandboxWebhookController,
   webhookController,
   getUserPaymentsController,
   getPaymentsByOrderController,

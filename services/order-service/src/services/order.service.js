@@ -24,7 +24,7 @@ const VALID_TRANSITIONS = {
   delivered: ["refund_pending", "refunded"],
   refund_pending: ["refunded"],
   cancelled: [],
-  refunded: [],
+  refunded: []
 };
 
 const CANCELLABLE_STATUSES = ["pending", "payment_processing", "payment_failed", "confirmed", "processing"];
@@ -380,6 +380,9 @@ const updateOrderStatus = async (orderId, rawStatus, metadata = {}) => {
 
   return order;
 };
+
+
+
 
 // Get all orders belonging to the logged-in user
 const getUserOrders = async (userId) => {

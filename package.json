@@ -23,8 +23,11 @@
     "start": "cd services/user-service && npm run dev",
     "test:inventory": "NODE_PATH=./services/product-service/node_modules:./node_modules node tests/phase1-inventory.test.js",
     "test:search": "NODE_PATH=./services/product-service/node_modules:./node_modules node tests/phase2-3-search-rec.test.js",
+    "test:payment": "NODE_PATH=./services/payment-service/node_modules:./node_modules node tests/payment-service.test.js",
+    "test:gateway": "NODE_PATH=./api-gateway/node_modules:./node_modules node tests/api-gateway.test.js",
+    "test:notification": "NODE_PATH=./services/notification-service/node_modules:./node_modules node tests/notification-service.test.js",
     "test:e2e": "NODE_PATH=./services/user-service/node_modules:./node_modules node tests/e2e-full-system.test.js",
-    "test": "npm run test:inventory && npm run test:search && npm run test:e2e"
+    "test": "npm run test:inventory && npm run test:search && npm run test:payment && npm run test:gateway && npm run test:notification && npm run test:e2e"
   },
   "keywords": [
     "microservices",

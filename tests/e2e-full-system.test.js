@@ -580,13 +580,39 @@ async function run() {
     assert.strictEqual(reviewRes.status, 201);
     assert.strictEqual(reviewRes.data.data.rating, 5);
 
-    // Refund flow
-    const refundRes = await axios.post(
-      `${GATEWAY_URL}/payments/${payment1._id}/refund`,
+    // Refund flow (Customer request -> Admin approval)
+    await assert.rejects(
+      () =>
+        axios.post(
+          `${GATEWAY_URL}/payments/${payment1._id}/refund`,
+          { reason: "Size exchange" },
+          { headers: { Authorization: `Bearer ${aliceToken}` } }
+        ),
+      (err) => err.response?.status === 404
+    );
+
+    const refundReqRes = await axios.post(
+      `${GATEWAY_URL}/payments/${payment1._id}/refund/request`,
       { reason: "Size exchange" },
       { headers: { Authorization: `Bearer ${aliceToken}` } }
     );
-    assert.strictEqual(refundRes.data.data.status, "refunded");
+    assert.strictEqual(refundReqRes.status, 201);
+    assert.strictEqual(refundReqRes.data.data.refundRequest.status, "requested");
+
+    const pendingRefunds = await axios.get(`${GATEWAY_URL}/payments/admin/refunds`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.strictEqual(pendingRefunds.status, 200);
+    assert.ok(pendingRefunds.data.data.some((p) => String(p._id) === String(payment1._id)));
+
+    const refundApproveRes = await axios.patch(
+      `${GATEWAY_URL}/payments/${payment1._id}/refund/approve`,
+      { adminNote: "Approved size exchange refund" },
+      { headers: { Authorization: `Bearer ${adminToken}` } }
+    );
+    assert.strictEqual(refundApproveRes.status, 200);
+    assert.strictEqual(refundApproveRes.data.data.status, "refunded");
+    assert.strictEqual(refundApproveRes.data.data.refundRequest.status, "completed");
 
     // Admin Analytics
     const orderAnalytics = await axios.get(`${GATEWAY_URL}/orders/admin/analytics`, {

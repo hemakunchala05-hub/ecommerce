@@ -12,7 +12,13 @@ const notificationRoutes = require("./routes/notification.routes");
 const app = express();
 
 // Middleware
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 
 // Routes
 app.use("/users", userRoutes);
@@ -29,13 +35,24 @@ app.get("/health", (req, res) => {
   });
 });
 
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found",
+  });
+});
+
 // Error handler
 app.use((err, req, res, next) => {
-  console.error(err);
+  const status = err.statusCode || err.status || 500;
+  if (status >= 500) {
+    console.error(err);
+  }
 
-  res.status(500).json({
+  res.status(status).json({
     success: false,
-    message: "Internal Server Error",
+    message: status === 400 ? err.message || "Bad Request" : "Internal Server Error",
   });
 });
 

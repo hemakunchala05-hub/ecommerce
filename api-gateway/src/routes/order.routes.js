@@ -31,12 +31,17 @@ const forwardOrder = (method, pathBuilder, timeout = 15000) => async (req, res) 
     const response = await axios(config);
     return res.status(response.status).json(response.data);
   } catch (error) {
-    return res.status(error.response?.status || 500).json(
-      error.response?.data || {
-        success: false,
-        message: "Order Service is unavailable",
-      }
-    );
+    if (error.response) {
+      return res.status(error.response.status).json(error.response.data);
+    }
+    const status = error.code === "ECONNABORTED" ? 504 : 503;
+    return res.status(status).json({
+      success: false,
+      message:
+        status === 504
+          ? "Order Service timed out"
+          : "Order Service is unavailable",
+    });
   }
 };
 

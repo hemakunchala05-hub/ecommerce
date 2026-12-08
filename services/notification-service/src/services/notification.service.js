@@ -72,14 +72,15 @@ const sendNotification = async ({
 
     return notification;
   } catch (error) {
-    console.error("Nodemailer error:", error.message);
+    console.warn(
+      "[NOTIFICATION-SERVICE] Email delivery failed; in-app notification preserved:",
+      error.responseCode || error.code || "SMTP_ERROR",
+      error.message
+    );
     notification.status = "failed";
     await notification.save();
 
-    throw createError(
-      error.statusCode ? error.message : "Failed to send notification email",
-      error.statusCode || 502
-    );
+    return notification;
   }
 };
 

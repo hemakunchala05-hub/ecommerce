@@ -52,8 +52,11 @@ async function run() {
     assert.strictEqual(p1AfterRace.totalStock, 1);
 
     // 3. Duplicate reservation for same orderId
+    const winningOrderId = fulfilled[0].value.orderId;
+    const winningUserId = fulfilled[0].value.userId;
+
     await assert.rejects(
-      () => inventoryService.reserveStock(fulfilled[0].value.orderId, "user-1", [{ productId: p2._id, quantity: 1 }]),
+      () => inventoryService.reserveStock(winningOrderId, winningUserId, [{ productId: p2._id, quantity: 1 }]),
       (err) => err.statusCode === 409
     );
 
@@ -71,11 +74,18 @@ async function run() {
     assert.strictEqual(p2AfterFail.reservedStock, 0);
 
     // 5. Commit stock & duplicate commit idempotency & release after commit rejection
-    const winningOrderId = fulfilled[0].value.orderId;
-    const committed = await inventoryService.commitStock(winningOrderId, "user-1");
+    const committed = await inventoryService.commitStock(
+      winningOrderId,
+      winningUserId
+    );
     assert.strictEqual(committed.status, "committed");
 
-    const committedAgain = await inventoryService.commitStock(winningOrderId, "user-1");
+    await assert.rejects(
+      () => inventoryService.releaseStock(winningOrderId, winningUserId),
+      (err) => err.statusCode === 409
+    );
+
+    const committedAgain = await inventoryService.commitStock(winningOrderId, winningUserId);
     assert.strictEqual(committedAgain.status, "committed");
 
     const p1Committed = await Product.findById(p1._id);
@@ -85,7 +95,7 @@ async function run() {
     assert.strictEqual(p1Committed.totalStock, 1);
 
     await assert.rejects(
-      () => inventoryService.releaseStock(winningOrderId, "user-1"),
+      () => inventoryService.releaseStock(winningOrderId, winningUserId),
       (err) => err.statusCode === 409
     );
 

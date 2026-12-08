@@ -47,7 +47,10 @@ const sendNotificationController = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: "Notification sent successfully",
+      message:
+        notification.status === "failed"
+          ? "Notification saved (email delivery failed)"
+          : "Notification sent successfully",
       data: notification,
     });
   } catch (error) {

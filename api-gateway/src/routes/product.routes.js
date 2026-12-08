@@ -32,9 +32,13 @@ const forwardProductRequest = (method, pathBuilder, timeout = 15000) => async (r
       return res.status(error.response.status).json(error.response.data);
     }
 
-    return res.status(503).json({
+    const status = error.code === "ECONNABORTED" ? 504 : 503;
+    return res.status(status).json({
       success: false,
-      message: "Product service is unavailable",
+      message:
+        status === 504
+          ? "Product service timed out"
+          : "Product service is unavailable",
     });
   }
 };
