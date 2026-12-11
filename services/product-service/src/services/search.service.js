@@ -25,6 +25,12 @@ const buildFilterQuery = (filters = {}) => {
       $options: "i",
     };
   }
+  if (filters.tag && String(filters.tag).trim()) {
+    query.tags = {
+      $regex: `^${escapeRegex(String(filters.tag).trim())}$`,
+      $options: "i",
+    };
+  }
   if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
     query.price = {};
     if (filters.minPrice !== undefined && filters.minPrice !== "") {

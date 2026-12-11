@@ -83,20 +83,20 @@ flowchart LR
    ```bash
    npm run install:all
    ```
-3. Run services individually (or via Docker Compose once Docker & MongoDB are available):
+3. Copy `frontend/.env.example` to `frontend/.env`.
+4. Run everything locally (seven services + Vite storefront):
    ```bash
-   npm run dev:user
-   npm run dev:cart
-   npm run dev:product
-   npm run dev:order
-   npm run dev:payment
-   npm run dev:notification
-   npm run dev:gateway
+   npm run dev
    ```
-4. Docker Compose:
+   Storefront: `http://localhost:5173` · Gateway: `http://localhost:5003`
+
+   Individual processes: `npm run dev:user`, `dev:cart`, `dev:product`, `dev:order`, `dev:payment`, `dev:notification`, `dev:gateway`, `dev:frontend`.
+5. Docker Compose (services only; still run `npm run dev:frontend` for the UI):
    ```bash
    docker-compose up --build
    ```
+
+Frontend architecture, auth, payments, and known API limits: [frontend/README.md](frontend/README.md).
 
 ---
 

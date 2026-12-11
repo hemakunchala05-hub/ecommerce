@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", "Times New Roman", serif;
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ivory: #f7f3ec;
+  --color-cream: #efe8dc;
+  --color-parchment: #e6ddd0;
+  --color-mist: #f3eee6;
+  --color-charcoal: #2c2622;
+  --color-ink: #3a332e;
+  --color-muted: #6f675f;
+  --color-blush: #c9a39a;
+  --color-rose: #b07a72;
+  --color-lavender: #b8a9c4;
+  --color-gold: #c4a574;
+  --color-champagne: #dcc9a3;
+  --color-sage: #8a9a84;
+  --color-border: #ddd4c8;
+  --color-surface: #fffdf9;
+
+  --shadow-soft: 0 18px 50px -24px rgb(44 38 34 / 0.28);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--color-ivory);
+  color: var(--color-charcoal);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #ead9d4;
+  color: var(--color-charcoal);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+.starfield {
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgb(196 165 116 / 0.55), transparent),
+    radial-gradient(1.4px 1.4px at 78% 22%, rgb(184 169 196 / 0.5), transparent),
+    radial-gradient(1px 1px at 42% 72%, rgb(196 165 116 / 0.4), transparent),
+    radial-gradient(1.2px 1.2px at 88% 68%, rgb(176 122 114 / 0.35), transparent);
+}
+
+@keyframes glow-shift {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
+.starfield::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 22% 40%, rgb(196 165 116 / 0.5), transparent),
+    radial-gradient(1px 1px at 64% 12%, rgb(184 169 196 / 0.45), transparent);
+  animation: glow-shift 8s ease-in-out infinite;
+}
+
+@keyframes sparkle-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.7); }
+  50% { opacity: 0.95; transform: scale(1); }
+}
+
+.sparkle {
+  animation: sparkle-twinkle 3.6s ease-in-out infinite;
+}
+
+.editorial-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

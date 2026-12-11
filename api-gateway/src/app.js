@@ -1,5 +1,6 @@
 
 const express = require("express");
+const cors = require("cors");
 
 const userRoutes = require("./routes");
 const productRoutes = require("./routes/product.routes");
@@ -10,6 +11,21 @@ const notificationRoutes = require("./routes/notification.routes");
 
 
 const app = express();
+
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    credentials: true,
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "x-idempotency-key",
+      "x-webhook-signature",
+      "stripe-signature",
+    ],
+    exposedHeaders: ["x-idempotency-key"],
+  })
+);
 
 // Middleware
 app.use(
