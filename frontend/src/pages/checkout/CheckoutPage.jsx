@@ -277,9 +277,7 @@ export default function CheckoutPage() {
                   ) : payment.provider === "sandbox" ? (
                     <div className="space-y-3 text-sm text-muted">
                       <p>
-                        Stripe is not configured on the payment service, so this payment stays in sandbox mode. Success is
-                        only recorded when a signed sandbox webhook reaches the API — the storefront will not pretend it
-                        succeeded.
+                        This payment is awaiting provider confirmation. Refresh the status to see the latest update.
                       </p>
                       <Button variant="outline" onClick={refreshPayment}>
                         Refresh payment status
@@ -287,8 +285,7 @@ export default function CheckoutPage() {
                     </div>
                   ) : (
                     <p className="text-sm text-muted">
-                      Add VITE_STRIPE_PUBLISHABLE_KEY to complete card payment in the browser after the PaymentIntent is
-                      created.
+                      Card payment is temporarily unavailable. You can choose Cash on Delivery instead.
                     </p>
                   )}
                 </div>

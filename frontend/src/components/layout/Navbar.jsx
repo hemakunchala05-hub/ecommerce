@@ -3,6 +3,7 @@ import { Bell, Heart, Menu, Search, ShoppingBag, UserRound, X } from "lucide-rea
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { autocompleteSearch } from "../../api/products";
+import { getNotifications } from "../../api/notifications";
 import { BRAND } from "../../constants";
 import { useAuthStore } from "../../store/authStore";
 import { useCartStore } from "../../store/cartStore";
@@ -31,6 +32,37 @@ export default function Navbar() {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadUnreadCount = async () => {
+      if (!user) {
+        if (!cancelled) setUnreadCount(0);
+        return;
+      }
+
+      try {
+        const data = await getNotifications();
+        if (!cancelled) {
+          setUnreadCount(
+            (data.data || []).filter((notification) => !notification.readAt).length
+          );
+        }
+      } catch {
+        if (!cancelled) setUnreadCount(0);
+      }
+    };
+
+    loadUnreadCount();
+    window.addEventListener("notifications:changed", loadUnreadCount);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("notifications:changed", loadUnreadCount);
+    };
+  }, [user]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -128,7 +160,7 @@ export default function Navbar() {
           <Link
             to={user ? "/wishlist" : "/login"}
             aria-label="Wishlist"
-            className="hidden p-1 transition-colors hover:text-rose sm:block"
+            className="relative hidden p-1 transition-colors hover:text-rose sm:block"
           >
             <Heart className="h-5 w-5" />
           </Link>
@@ -138,6 +170,12 @@ export default function Navbar() {
             className="hidden p-1 transition-colors hover:text-rose sm:block"
           >
             <Bell className="h-5 w-5" />
+            {unreadCount > 0 ? (
+              <span
+                aria-label={`${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`}
+                className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose"
+              />
+            ) : null}
           </Link>
           <Link
             to={user ? "/account" : "/login"}
@@ -258,6 +296,9 @@ export default function Navbar() {
               </Link>
               <Link to={user ? "/notifications" : "/login"} onClick={closeMobileNav} className="font-serif text-2xl">
                 Notifications
+                {unreadCount > 0 ? (
+                  <span className="ml-2 inline-block h-2 w-2 rounded-full bg-rose" aria-label="Unread notifications" />
+                ) : null}
               </Link>
               {!user ? (
                 <Link to="/login" onClick={closeMobileNav} className="font-serif text-2xl text-rose">

@@ -8,8 +8,11 @@ app.use(express.json());
 
 // Request logging
 app.use((req, res, next) => {
+    const safeBody = { ...req.body };
+    delete safeBody.password;
+    delete safeBody.credential;
     console.log("👤 User Service:", req.method, req.url);
-    console.log("📦 Body:", req.body);
+    console.log("📦 Body:", safeBody);
     next();
 });
 

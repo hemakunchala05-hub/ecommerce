@@ -53,8 +53,12 @@ services:
       - PORT=5001
       - NODE_ENV=production
       - MONGO_URI=mongodb://user-db:27017/ecommerce_user_db
-      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - JWT_EXPIRES_IN=1d
+      - RESEND_API_KEY=${RESEND_API_KEY:?Set RESEND_API_KEY}
+      - EMAIL_FROM=${EMAIL_FROM:?Set EMAIL_FROM}
+      - EMAIL_VERIFICATION_TTL_MINUTES=10
+      - DEFAULT_COUNTRY_CODE=${DEFAULT_COUNTRY_CODE:-91}
       - PRODUCT_SERVICE_URL=http://product-service:5004
     depends_on:
       - user-db
@@ -71,9 +75,9 @@ services:
       - PORT=5002
       - NODE_ENV=production
       - MONGO_URI=mongodb://cart-db:27017/ecommerce_cart_db
-      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - PRODUCT_SERVICE_URL=http://product-service:5004
-      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
     depends_on:
       - cart-db
       - product-service
@@ -90,8 +94,8 @@ services:
       - PORT=5004
       - NODE_ENV=production
       - MONGO_URI=mongodb://product-db:27017/ecommerce_product_db
-      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
-      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
       - ORDER_SERVICE_URL=http://order-service:5005
     depends_on:
       - product-db
@@ -108,8 +112,8 @@ services:
       - PORT=5005
       - NODE_ENV=production
       - MONGO_URI=mongodb://order-db:27017/ecommerce_order_db
-      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
-      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
       - CART_SERVICE_URL=http://cart-service:5002
       - PRODUCT_SERVICE_URL=http://product-service:5004
       - PAYMENT_SERVICE_URL=http://payment-service:5006
@@ -131,9 +135,9 @@ services:
       - PORT=5006
       - NODE_ENV=production
       - MONGO_URI=mongodb://payment-db:27017/ecommerce_payment_db
-      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
-      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
-      - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET:-change_me_webhook_secret}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
+      - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET:?Set PAYMENT_WEBHOOK_SECRET}
       - ORDER_SERVICE_URL=http://order-service:5005
       - PRODUCT_SERVICE_URL=http://product-service:5004
       - NOTIFICATION_SERVICE_URL=http://notification-service:5007
@@ -153,11 +157,8 @@ services:
       - PORT=5007
       - NODE_ENV=production
       - MONGO_URI=mongodb://notification-db:27017/ecommerce_notification_db
-      - JWT_SECRET=${JWT_SECRET:-change_me_jwt_secret}
-      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-change_me_internal_secret}
-      - EMAIL_SERVICE=${EMAIL_SERVICE:-gmail}
-      - EMAIL_USER=${EMAIL_USER:-mock_user}
-      - EMAIL_PASS=${EMAIL_PASS:-mock_pass}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
     depends_on:
       - notification-db
 
@@ -172,6 +173,7 @@ services:
     environment:
       - PORT=5003
       - NODE_ENV=production
+      - CORS_ORIGIN=${CORS_ORIGIN:?Set CORS_ORIGIN}
       - USER_SERVICE_URL=http://user-service:5001
       - CART_SERVICE_URL=http://cart-service:5002
       - PRODUCT_SERVICE_URL=http://product-service:5004

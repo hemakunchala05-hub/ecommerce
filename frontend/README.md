@@ -60,6 +60,12 @@ Copy `frontend/.env.example`. Placeholders only — never commit secrets.
 
 The Stripe **secret** and webhook signing secrets belong only on the payment service.
 
+## Email verification
+
+Password registration requires a valid email address and mobile number. The user receives a 6-digit code and must verify it before signing in. Email delivery is handled by Resend in the user service; the website owner configures `RESEND_API_KEY` and `EMAIL_FROM`.
+
+The mobile number is stored in the profile and is used as a shopping contact detail. It is not an authentication method.
+
 ## Authentication
 
 - Register: `POST /users/register` `{ name, email, password }` — no token is returned; the user signs in next.
@@ -95,7 +101,7 @@ There is **no** admin “list all payments” route. `/admin/payments` summarize
 2. Set `VITE_STRIPE_PUBLISHABLE_KEY` in `frontend/.env`.
 3. Webhooks still go to the gateway (`POST /payments/webhook/stripe`) — not the browser.
 
-Without Stripe keys the payment service uses its sandbox adapter. The storefront shows that status and offers “refresh payment status”; it will not mark an order paid locally.
+Without Stripe keys, the storefront offers a payment-status refresh and does not mark an order paid locally.
 
 ## Known backend limitations (not faked in the UI)
 

@@ -1,6 +1,3 @@
-// Phase 6: Write your Email/SMS sending service (e.g. Nodemailer, Twilio, SendGrid) here
-
-const nodemailer = require("nodemailer");
 const Notification = require("../models/notification.model");
 
 const createError = (message, statusCode) => {
@@ -9,84 +6,36 @@ const createError = (message, statusCode) => {
   return error;
 };
 
-const createTransporter = () => {
-  const isDummyUser =
-    !process.env.EMAIL_USER ||
-    process.env.EMAIL_USER === "mock_user" ||
-    process.env.EMAIL_USER.includes("example.com");
-
-  if (isDummyUser || !process.env.EMAIL_PASS) {
-    return null; // Development / test simulation mode
-  }
-
-  return nodemailer.createTransport({
-    service: process.env.EMAIL_SERVICE || "gmail",
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
-};
-
-// Create a notification and send its email
+// Persist an in-app notification for the signed-in customer.
 const sendNotification = async ({
   userId,
-  recipient,
   type,
   subject,
   message,
 }) => {
   const notification = await Notification.create({
     userId,
-    recipient: recipient.toLowerCase().trim(),
+    recipient: String(userId),
+    channel: "in_app",
     type,
     subject,
     message,
-    status: "pending",
+    status: "sent",
+    sentAt: new Date(),
   });
-
-  const transporter = createTransporter();
-
-  if (!transporter) {
-    // Simulated email delivery in development mode
-    console.log(
-      `[SIMULATED-EMAIL] To: ${recipient} | Subject: "${subject}" | Message: "${message}"`
-    );
-    notification.status = "sent";
-    notification.sentAt = new Date();
-    await notification.save();
-    return notification;
-  }
-
-  try {
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: recipient,
-      subject,
-      text: message,
-    });
-
-    notification.status = "sent";
-    notification.sentAt = new Date();
-    await notification.save();
-
-    return notification;
-  } catch (error) {
-    console.warn(
-      "[NOTIFICATION-SERVICE] Email delivery failed; in-app notification preserved:",
-      error.responseCode || error.code || "SMTP_ERROR",
-      error.message
-    );
-    notification.status = "failed";
-    await notification.save();
-
-    return notification;
-  }
+  return notification;
 };
 
 // Handle internal microservice event
 const handleInternalEvent = async (eventData) => {
-  const { userId, type, orderId, paymentId, amount, status, message, recipient } = eventData;
+  const {
+    userId,
+    type,
+    orderId,
+    amount,
+    status,
+    message,
+  } = eventData;
 
   let subject = "Store Notification";
   let body = message;
@@ -102,11 +51,8 @@ const handleInternalEvent = async (eventData) => {
     body = body || `Your order #${orderId} status has changed to ${status}.`;
   }
 
-  const targetRecipient = recipient || `customer-${userId}@example.com`;
-
   return sendNotification({
     userId,
-    recipient: targetRecipient,
     type,
     subject,
     message: body,
@@ -120,10 +66,14 @@ const getUserNotifications = async (userId) => {
 
 // Retrieve one notification belonging to a user
 const getNotificationById = async (notificationId, userId) => {
-  const notification = await Notification.findOne({
-    _id: notificationId,
-    userId,
-  });
+  const notification = await Notification.findOneAndUpdate(
+    {
+      _id: notificationId,
+      userId,
+    },
+    { $set: { readAt: new Date() } },
+    { new: true }
+  );
 
   if (!notification) {
     throw createError("Notification not found", 404);

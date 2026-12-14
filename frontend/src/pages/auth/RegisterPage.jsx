@@ -11,6 +11,10 @@ const schema = z
   .object({
     name: z.string().min(2, "Please enter your name"),
     email: z.string().email("Enter a valid email"),
+    mobileNumber: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9][0-9\s()-]{8,14}$/, "Enter a valid mobile number"),
     password: z.string().min(6, "Use at least 6 characters"),
     confirm: z.string(),
   })
@@ -31,9 +35,14 @@ export default function RegisterPage() {
 
   const onSubmit = async (values) => {
     try {
-      await registerUser({ name: values.name, email: values.email, password: values.password });
-      toast.success("Account created. Please sign in.");
-      navigate("/login");
+      const data = await registerUser({
+        name: values.name,
+        email: values.email,
+        mobileNumber: values.mobileNumber,
+        password: values.password,
+      });
+      toast.success(data.message || "Verification code sent.");
+      navigate("/verify-email", { state: { email: values.email } });
     } catch (err) {
       toast.error(err.message);
     }
@@ -52,14 +61,23 @@ export default function RegisterPage() {
         <Field label="Name" autoComplete="name" error={errors.name?.message} {...register("name")} />
         <Field label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register("email")} />
         <Field
-          label="Password"
+          label="Mobile number"
+          type="tel"
+          autoComplete="tel"
+          hint="Use 10–15 digits; include + and country code if needed."
+          error={errors.mobileNumber?.message}
+          {...register("mobileNumber")}
+        />
+        <Field
+          label="Create a Lunara password"
           type="password"
           autoComplete="new-password"
+          hint="This password is for Lunara only."
           error={errors.password?.message}
           {...register("password")}
         />
         <Field
-          label="Confirm password"
+          label="Confirm Lunara password"
           type="password"
           autoComplete="new-password"
           error={errors.confirm?.message}

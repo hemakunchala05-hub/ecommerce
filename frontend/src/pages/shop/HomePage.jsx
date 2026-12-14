@@ -111,7 +111,7 @@ export default function HomePage() {
           {[
             { icon: Gem, title: "18k Gold Vermeil & Pearl", body: "Thick vermeil over sterling silver & freshwater pearls." },
             { icon: Truck, title: "Reserved at checkout", body: "Live inventory locking so your piece is held for you." },
-            { icon: Shield, title: "Verified payments", body: "Stripe test-mode card checkout or Cash on Delivery." },
+            { icon: Shield, title: "Secure payments", body: "Protected card checkout or Cash on Delivery." },
             { icon: Sparkles, title: "Real-time parcel tracking", body: "Live order status updates from confirmation to delivery." },
           ].map((item) => (
             <div key={item.title} className="flex gap-3">

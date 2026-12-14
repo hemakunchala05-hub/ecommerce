@@ -2,19 +2,20 @@
 const {
     registerUser: registerUserService,
     loginUser: loginUserService,
-    getProfile: getProfileService,
+    verifyEmail: verifyEmailService,
+    resendVerification: resendVerificationService,
     updateProfile: updateProfileService
 } = require("../services/auth.service");
 const User = require('../models/user.model');
 
 const registerUser = async (req, res) => {
     try {
-        const { name, email, password, role } = req.body;
+        const { name, email, password, mobileNumber } = req.body;
 
-        if (!name || !email || !password) {
+        if (!name || !email || !password || !mobileNumber) {
             return res.status(400).json({
                 success: false,
-                message: 'Name, email, and password are required'
+                message: 'Name, email, password, and mobile number are required'
             });
         }
 
@@ -22,18 +23,70 @@ const registerUser = async (req, res) => {
             name,
             email,
             password,
-            role
+            mobileNumber
         );
 
         res.status(201).json({
             success: true,
-            message: 'User registered successfully',
+            message: 'Verification code sent',
+            needsVerification: true,
             user
         });
 
     } catch (error) {
         const statusCode = error.statusCode || 500;
         res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const verifyEmail = async (req, res) => {
+    try {
+        const { email, code } = req.body;
+
+        if (!email || !code) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email and verification code are required'
+            });
+        }
+
+        const result = await verifyEmailService(email, code);
+
+        res.status(200).json({
+            success: true,
+            message: 'Email verified successfully',
+            ...result
+        });
+    } catch (error) {
+        res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const resendVerification = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email is required'
+            });
+        }
+
+        await resendVerificationService(email);
+
+        res.status(200).json({
+            success: true,
+            message: 'Verification code sent'
+        });
+    } catch (error) {
+        res.status(error.statusCode || 500).json({
             success: false,
             message: error.message
         });
@@ -82,7 +135,9 @@ const getProfile = async (req, res) => {
             });
         }
 
-        const user = await User.findById(userId).select('-password');
+        const user = await User.findById(userId).select(
+            '-password -emailVerificationCodeHash -emailVerificationExpiresAt'
+        );
 
         if (!user) {
             return res.status(404).json({
@@ -107,14 +162,15 @@ const getProfile = async (req, res) => {
 
 const updateProfile = async (req, res) => {
     try {
-       const { name, email } = req.body;
+        const { name, email, mobileNumber } = req.body;
 
-const updatedUser = await updateProfileService(
-  req.user.id,
-  name,
-  email
-); 
-        if (!updatedUser) {
+        const result = await updateProfileService(
+            req.user.id,
+            name,
+            email,
+            mobileNumber
+        );
+        if (!result) {
             return res.status(404).json({
                 success: false,
                 message: "User not found"
@@ -124,7 +180,8 @@ const updatedUser = await updateProfileService(
         res.status(200).json({
             success: true,
             message: "Profile updated successfully",
-            user: updatedUser
+            user: result.user,
+            emailVerificationRequired: result.emailVerificationRequired
         });
 
     } catch (error) {
@@ -139,6 +196,8 @@ const updatedUser = await updateProfileService(
 module.exports = {
     registerUser,
     loginUser,
+    verifyEmail,
+    resendVerification,
     getProfile,
     updateProfile
 };

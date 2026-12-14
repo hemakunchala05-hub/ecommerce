@@ -39,7 +39,7 @@ flowchart LR
 | **API Gateway** | `5003` | Centralized REST routing, header forwarding, timeouts | N/A |
 | **Product Service** | `5004` | Catalog, atomic inventory locking & expiration, hybrid search, 4 recommendation engines, verified reviews | `ecommerce_product_db` |
 | **Order Service** | `5005` | Idempotent checkout saga, lifecycle state machine, cancellation, Socket.IO real-time updates, admin analytics | `ecommerce_order_db` |
-| **Payment Service** | `5006` | Payment initiation, sandbox/provider adapter, HMAC-SHA256 webhook verification, COD, refunds | `ecommerce_payment_db` |
+| **Payment Service** | `5006` | Payment initiation, provider adapter, HMAC-SHA256 webhook verification, COD, refunds | `ecommerce_payment_db` |
 | **Notification Service** | `5007` | Authenticated internal event emails (Nodemailer / dev console fallback) & notification history | `ecommerce_notification_db` |
 
 ---
@@ -100,6 +100,39 @@ Frontend architecture, auth, payments, and known API limits: [frontend/README.md
 
 ---
 
+## Production Deployment
+
+### Frontend on Vercel
+
+The repository root includes `vercel.json` for a Vercel deployment from the repository root. Set these Vercel environment variables:
+
+- `VITE_API_BASE_URL` — public HTTPS API Gateway URL
+- `VITE_ORDER_SOCKET_URL` — public HTTPS/WSS order-service URL
+- `VITE_STRIPE_PUBLISHABLE_KEY` — optional Stripe publishable key
+
+The frontend build output is `frontend/dist`. The SPA rewrite sends application routes to `index.html`.
+
+### Backend with Docker Compose
+
+Copy `.env.example` to `.env` at the repository root and provide the required secrets:
+
+- `JWT_SECRET`
+- `INTERNAL_SERVICE_SECRET`
+- `PAYMENT_WEBHOOK_SECRET`
+- `RESEND_API_KEY`
+- `EMAIL_FROM`
+- `CORS_ORIGIN`
+
+Then run:
+
+```bash
+docker compose up --build
+```
+
+The backend services are exposed on ports `5001`–`5007`. Deploy the API Gateway behind HTTPS and set `CORS_ORIGIN` to the final frontend origin.
+
+---
+
 ## Testing
 
 The automated test suite runs against real `MongoMemoryServer` instances and boots all 6 microservices + API Gateway + Socket.IO clients:
@@ -118,6 +151,7 @@ Individual suites:
 ## Known Limitations & Simulation Notes
 
 - **Payment Provider**: Configured with a local Sandbox/Testing adapter (`payment-provider.adapter.js`) and HMAC-SHA256 webhook verification when live `STRIPE_SECRET_KEY` credentials are not set.
-- **Email Delivery**: Uses Nodemailer when real `EMAIL_USER` / `EMAIL_PASS` credentials are configured; otherwise falls back to simulated console delivery (`[SIMULATED-EMAIL]`) in development/test environments.
+- **Email Verification**: Uses Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured in the user service.
+- **In-App Notifications**: Order, payment, and account updates are persisted in the notification service and displayed in the storefront inbox.
 - **MongoDB Atlas Credentials**: Current local `.env` files point to an Atlas cluster that returned `bad auth : authentication failed` during connectivity testing; update `MONGO_URI` in each service's `.env` with valid Atlas credentials or a local `mongod` URI before starting services manually.
 - **Redis Caching**: Recommendation caching currently uses an in-memory TTL cache with automatic invalidation rather than an external Redis server.

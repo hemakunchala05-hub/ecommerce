@@ -8,6 +8,14 @@ export function loginUser(payload) {
   return unwrap(api.post("/users/login", payload));
 }
 
+export function verifyEmail(payload) {
+  return unwrap(api.post("/users/verify-email", payload));
+}
+
+export function resendVerification(payload) {
+  return unwrap(api.post("/users/resend-verification", payload));
+}
+
 export function getProfile() {
   return unwrap(api.get("/users/profile"));
 }

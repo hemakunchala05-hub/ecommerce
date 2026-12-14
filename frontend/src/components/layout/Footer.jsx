@@ -38,7 +38,7 @@ export default function Footer() {
             <li><Link to="/account" className="text-charcoal hover:text-rose">Your account</Link></li>
             <li>14-day return &amp; refund review</li>
             <li>Live inventory reservation at checkout</li>
-            <li>Stripe test-mode &amp; Cash on Delivery</li>
+            <li>Secure card checkout &amp; Cash on Delivery</li>
           </ul>
         </div>
       </div>

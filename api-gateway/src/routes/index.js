@@ -44,6 +44,8 @@ const forwardUser = (method, pathBuilder, timeout = 10000) => async (req, res) =
 
 router.post("/register", forwardUser("post", () => "/register"));
 router.post("/login", forwardUser("post", () => "/login"));
+router.post("/verify-email", forwardUser("post", () => "/verify-email"));
+router.post("/resend-verification", forwardUser("post", () => "/resend-verification"));
 router.get("/profile", forwardUser("get", () => "/profile"));
 router.put("/profile", forwardUser("put", () => "/profile"));
 router.get("/wishlist", forwardUser("get", () => "/wishlist"));

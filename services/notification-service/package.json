@@ -1,7 +1,7 @@
 {
   "name": "notification-service",
   "version": "1.0.0",
-  "description": "Email, SMS & Push Notification Microservice",
+  "description": "In-app notification microservice",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
@@ -13,8 +13,7 @@
     "express": "^4.22.3",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.5",
-    "morgan": "^1.12.1",
-    "nodemailer": "^6.10.1"
+    "morgan": "^1.12.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.9"

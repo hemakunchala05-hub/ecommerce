@@ -33,6 +33,7 @@ export default function NotificationsPage() {
     try {
       const data = await getNotification(id);
       setSelected(data.data);
+      window.dispatchEvent(new Event("notifications:changed"));
     } catch (err) {
       setSelected({ subject: "Unable to open", message: err.message });
     }
@@ -43,8 +44,8 @@ export default function NotificationsPage() {
   if (!items.length) {
     return (
       <EmptyState
-        title="The desk is quiet"
-        body="Order and payment notices appear here after the notification service records them. Email delivery is separate from this list."
+        title="Your inbox is quiet"
+        body="Order and account updates will appear here."
       />
     );
   }
@@ -53,8 +54,7 @@ export default function NotificationsPage() {
     <div className="mx-auto max-w-5xl px-4 py-12 md:px-8">
       <h1 className="font-serif text-5xl">Notifications</h1>
       <p className="mt-2 max-w-xl text-sm text-muted">
-        Status reflects whether the notification was persisted and whether email send succeeded. A saved notice can still
-        show failed email delivery.
+        Your order and account updates are saved here for you to review.
       </p>
       <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_1fr]">
         <ul className="divide-y divide-border">
@@ -81,7 +81,7 @@ export default function NotificationsPage() {
             <>
               <h2 className="font-serif text-2xl">{selected.subject}</h2>
               <p className="mt-2 text-xs text-muted">
-                Email {selected.status}
+                In-app notification
                 {selected.sentAt ? ` · sent ${formatDateTime(selected.sentAt)}` : ""}
               </p>
               <p className="mt-4 whitespace-pre-wrap text-sm leading-7">{selected.message}</p>

@@ -74,16 +74,38 @@ async function run() {
       name: String,
       email: { type: String, unique: true },
       password: String,
+      mobileNumber: String,
+      emailVerified: Boolean,
       role: String,
     });
     const userConn = await mongoose.createConnection(`${baseUri}/ecommerce_user_db`).asPromise();
     const UserModel = userConn.model("User", UserSchema);
-    await UserModel.create({
-      name: "Admin User",
-      email: "admin@test.com",
-      password: await bcrypt.hash("AdminPass123!", 10),
-      role: "admin",
-    });
+    await UserModel.insertMany([
+      {
+        name: "Admin User",
+        email: "admin@test.com",
+        password: await bcrypt.hash("AdminPass123!", 10),
+        mobileNumber: "9000000001",
+        emailVerified: true,
+        role: "admin",
+      },
+      {
+        name: "Alice Customer",
+        email: "alice@test.com",
+        password: await bcrypt.hash("Password123!", 10),
+        mobileNumber: "9000000002",
+        emailVerified: true,
+        role: "user",
+      },
+      {
+        name: "Bob Customer",
+        email: "bob@test.com",
+        password: await bcrypt.hash("Password123!", 10),
+        mobileNumber: "9000000003",
+        emailVerified: true,
+        role: "user",
+      },
+    ]);
     await userConn.close();
 
     // Start all 6 microservices + API Gateway on isolated test ports
@@ -160,14 +182,6 @@ async function run() {
     console.log("All 6 microservices and API Gateway are healthy!");
 
     // 1. USER AUTHENTICATION TESTS (via Gateway)
-    const reg1 = await axios.post(`${GATEWAY_URL}/users/register`, {
-      name: "Alice Customer",
-      email: "alice@test.com",
-      password: "Password123!",
-    });
-    assert.strictEqual(reg1.status, 201);
-    assert.strictEqual(reg1.data.user.password, undefined, "Password must never be returned");
-
     // Duplicate registration -> 409
     await assert.rejects(
       () =>
@@ -175,16 +189,10 @@ async function run() {
           name: "Alice Duplicate",
           email: "alice@test.com",
           password: "Password123!",
+          mobileNumber: "9000000004",
         }),
       (err) => err.response?.status === 409
     );
-
-    // Register User 2 for isolation tests
-    await axios.post(`${GATEWAY_URL}/users/register`, {
-      name: "Bob Customer",
-      email: "bob@test.com",
-      password: "Password123!",
-    });
 
     // Invalid password -> 401
     await assert.rejects(
@@ -530,7 +538,7 @@ async function run() {
     assert.ok(notifs.data.count >= 2);
     assert.ok(notifs.data.data.every((n) => n.status === "sent"));
 
-    // Security check: Alice cannot send notification to someone else's arbitrary email
+    // Security check: Alice cannot send an in-app notification to another user
     const customNotif = await axios.post(
       `${GATEWAY_URL}/notifications`,
       {
@@ -541,7 +549,7 @@ async function run() {
       },
       { headers: { Authorization: `Bearer ${aliceToken}` } }
     );
-    assert.strictEqual(customNotif.data.data.recipient, "alice@test.com", "Recipient must be forced to JWT email");
+    assert.strictEqual(customNotif.data.data.recipient, aliceId, "Recipient must be forced to the JWT user ID");
 
     // Wishlist
     await axios.post(

@@ -3,7 +3,6 @@ const http = require("http");
 const axios = require("axios");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
-const nodemailer = require("nodemailer");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 
 process.env.NODE_ENV = "test";
@@ -16,8 +15,6 @@ const makeToken = (id, email, role = "customer") =>
 async function run() {
   let mongo;
   let server;
-  const originalCreateTransport = nodemailer.createTransport;
-
   try {
     mongo = await MongoMemoryServer.create();
     await mongoose.connect(mongo.getUri(), { dbName: "notification_unit_test_db" });
@@ -60,11 +57,8 @@ async function run() {
       (err) => err.response?.status === 400
     );
 
-    // 2. Simulated dev mode (no EMAIL_USER/EMAIL_PASS) -> 201, status "sent"
-    delete process.env.EMAIL_USER;
-    delete process.env.EMAIL_PASS;
-
-    const devRes = await axios.post(
+    // 2. In-app notification -> 201, status "sent"
+    const inAppRes = await axios.post(
       `${URL}/notifications`,
       {
         recipient: "someone-else@evil.com", // non-admin must use req.user.email
@@ -74,24 +68,14 @@ async function run() {
       },
       { headers: { Authorization: `Bearer ${aliceToken}` } }
     );
-    assert.strictEqual(devRes.status, 201);
-    assert.strictEqual(devRes.data.success, true);
-    assert.strictEqual(devRes.data.data.status, "sent");
-    assert.strictEqual(devRes.data.data.recipient, "alice@test.local");
+    assert.strictEqual(inAppRes.status, 201);
+    assert.strictEqual(inAppRes.data.success, true);
+    assert.strictEqual(inAppRes.data.data.status, "sent");
+    assert.strictEqual(inAppRes.data.data.channel, "in_app");
+    assert.strictEqual(inAppRes.data.data.recipient, String(aliceId));
 
-    // 3. SMTP Failure (535-5.7.8 Username and Password not accepted) -> best-effort: saved to DB, returns 201!
-    process.env.EMAIL_USER = "test-sender@gmail.com";
-    process.env.EMAIL_PASS = "wrong_app_password";
-    nodemailer.createTransport = () => ({
-      sendMail: async () => {
-        const err = new Error("Invalid login: 535-5.7.8 Username and Password not accepted.");
-        err.responseCode = 535;
-        err.code = "EAUTH";
-        throw err;
-      },
-    });
-
-    const smtpFailRes = await axios.post(
+    // 3. A second in-app notification is persisted
+    const secondRes = await axios.post(
       `${URL}/notifications`,
       {
         type: "payment_update",
@@ -100,13 +84,13 @@ async function run() {
       },
       { headers: { Authorization: `Bearer ${aliceToken}` } }
     );
-    assert.strictEqual(smtpFailRes.status, 201);
-    assert.strictEqual(smtpFailRes.data.success, true);
-    assert.strictEqual(smtpFailRes.data.data.status, "failed");
+    assert.strictEqual(secondRes.status, 201);
+    assert.strictEqual(secondRes.data.success, true);
+    assert.strictEqual(secondRes.data.data.status, "sent");
 
-    const savedInDb = await Notification.findById(smtpFailRes.data.data._id);
-    assert.ok(savedInDb, "Notification must be persisted in MongoDB even when SMTP fails");
-    assert.strictEqual(savedInDb.status, "failed");
+    const savedInDb = await Notification.findById(secondRes.data.data._id);
+    assert.ok(savedInDb, "Notification must be persisted in MongoDB");
+    assert.strictEqual(savedInDb.status, "sent");
 
     // User can still retrieve the notification
     const listRes = await axios.get(`${URL}/notifications`, {
@@ -129,7 +113,7 @@ async function run() {
       (err) => err.response?.status === 404
     );
 
-    // 4. Internal event with SMTP failure -> returns 201 and saves in DB
+    // 4. Internal event -> returns 201 and saves in DB
     await assert.rejects(
       () => axios.post(`${URL}/internal/events`, { userId: String(aliceId), type: "order_status_update" }),
       (err) => err.response?.status === 401
@@ -147,7 +131,8 @@ async function run() {
     );
     assert.strictEqual(internalRes.status, 201);
     assert.strictEqual(internalRes.data.success, true);
-    assert.strictEqual(internalRes.data.data.status, "failed");
+    assert.strictEqual(internalRes.data.data.status, "sent");
+    assert.strictEqual(internalRes.data.data.channel, "in_app");
 
     // 5. MongoDB persistence failure -> returns error (500), does NOT falsely succeed
     await assert.rejects(
@@ -167,7 +152,6 @@ async function run() {
 
     console.log("ALL NOTIFICATION SERVICE TESTS PASSED!");
   } finally {
-    nodemailer.createTransport = originalCreateTransport;
     if (server) await new Promise((r) => server.close(r));
     if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
     if (mongo) await mongo.stop();

@@ -20,6 +20,10 @@ import { getRecentlyViewed } from "../../utils/recentlyViewed";
 const schema = z.object({
   name: z.string().min(2, "Name is required"),
   email: z.string().email("Enter a valid email address"),
+  mobileNumber: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9][0-9\s()-]{8,14}$/, "Enter a valid mobile number"),
 });
 
 export default function AccountPage() {
@@ -40,7 +44,11 @@ export default function AccountPage() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
-    values: { name: user?.name || "", email: user?.email || "" },
+    values: {
+      name: user?.name || "",
+      email: user?.email || "",
+      mobileNumber: user?.mobileNumber || "",
+    },
   });
 
   useEffect(() => {
@@ -117,8 +125,15 @@ export default function AccountPage() {
             className="space-y-4 border border-border bg-surface p-6"
             onSubmit={handleSubmit(async (values) => {
               try {
-                await updateProfile(values);
-                toast.success("Profile updated");
+                const result = await updateProfile(values);
+                if (result.emailVerificationRequired) {
+                  toast.success("Profile updated. Verify your new email.");
+                  navigate("/verify-email", {
+                    state: { email: values.email },
+                  });
+                } else {
+                  toast.success("Profile updated");
+                }
               } catch (err) {
                 toast.error(err.message);
               }
@@ -127,6 +142,14 @@ export default function AccountPage() {
             <h2 className="font-serif text-2xl">Personal details</h2>
             <Field label="Full name" error={errors.name?.message} {...register("name")} />
             <Field label="Email address" type="email" error={errors.email?.message} {...register("email")} />
+            <Field
+              label="Mobile number"
+              type="tel"
+              autoComplete="tel"
+              hint="Used for your shopping profile and order contact details."
+              error={errors.mobileNumber?.message}
+              {...register("mobileNumber")}
+            />
             <Button type="submit" loading={isSubmitting}>
               Save changes
             </Button>

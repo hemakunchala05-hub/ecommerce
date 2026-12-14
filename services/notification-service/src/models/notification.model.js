@@ -17,6 +17,13 @@ const notificationSchema = new mongoose.Schema(
       lowercase: true,
     },
 
+    channel: {
+      type: String,
+      enum: ["in_app", "email", "whatsapp"],
+      default: "in_app",
+      required: true,
+    },
+
     type: {
       type: String,
       enum: [
@@ -45,6 +52,16 @@ const notificationSchema = new mongoose.Schema(
     },
 
     sentAt: {
+      type: Date,
+      default: null,
+    },
+
+    deliveryError: {
+      type: String,
+      default: null,
+    },
+
+    readAt: {
       type: Date,
       default: null,
     },

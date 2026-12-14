@@ -1,7 +1,3 @@
-// Phase 1: Write your User Mongoose Schema and Model here
-
-
-
 const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
@@ -25,12 +21,35 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
-   role: {
-  type: String,
-  enum: ["user", "creator", "admin"],
-  default: "user",
-  required: true
-}
+    mobileNumber: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
+
+    emailVerified: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
+
+    emailVerificationCodeHash: {
+      type: String,
+      default: null,
+    },
+
+    emailVerificationExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
+    role: {
+      type: String,
+      enum: ["user", "creator", "admin"],
+      default: "user",
+      required: true,
+    },
   },
   {
     timestamps: true,

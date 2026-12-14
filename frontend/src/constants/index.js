@@ -3,7 +3,7 @@ export const BRAND = {
   wordmark: "LUNARA",
   subtitle: "Maison de Joaillerie",
   tagline: "Sculpted in quiet gold & pearl",
-  supportEmail: "concierge@lunara-maison.example",
+  supportEmail: "concierge@lunara-maison.com",
 };
 
 export const TOKEN_STORAGE_KEY = "lunara.auth.token";
@@ -89,7 +89,7 @@ export const CANCELLABLE_STATUSES = [
 
 export const PAYMENT_METHODS = [
   { id: "card", label: "Card", description: "Secure card payment via Stripe when configured." },
-  { id: "upi", label: "UPI", description: "UPI through the payment provider or sandbox." },
+  { id: "upi", label: "UPI", description: "UPI through the configured payment provider." },
   { id: "netbanking", label: "Net banking", description: "Bank transfer through the payment provider." },
   { id: "cod", label: "Cash on delivery", description: "Pay when your parcel arrives. Confirmed immediately." },
 ];

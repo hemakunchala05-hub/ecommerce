@@ -32,6 +32,12 @@ export default function LoginPage() {
       navigate(from, { replace: true });
     } catch (err) {
       toast.error(err.message);
+      if (err.status === 403) {
+        navigate("/verify-email", {
+          replace: true,
+          state: { email: values.email },
+        });
+      }
     }
   };
 
@@ -47,9 +53,10 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 border border-border bg-surface p-8">
         <Field label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register("email")} />
         <Field
-          label="Password"
+          label="Lunara password"
           type="password"
           autoComplete="current-password"
+          hint="Use the password you created for Lunara."
           error={errors.password?.message}
           {...register("password")}
         />
