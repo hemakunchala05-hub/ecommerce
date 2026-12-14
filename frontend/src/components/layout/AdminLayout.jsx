@@ -8,6 +8,7 @@ const links = [
   { to: "/admin/products", label: "Products" },
   { to: "/admin/inventory", label: "Inventory" },
   { to: "/admin/orders", label: "Orders" },
+  { to: "/admin/concerns", label: "Concerns" },
   { to: "/admin/payments", label: "Payments" },
   { to: "/admin/refunds", label: "Refunds" },
 ];

@@ -31,7 +31,8 @@ export default function ProductCard({ product, index = 0 }) {
   const onWish = async (e) => {
     e.preventDefault();
     if (!user) {
-      toast("Sign in to keep a wishlist.");
+      toast("Sign in to save pieces to your wishlist.");
+      navigate("/login", { state: { from: `/products/${id}` } });
       return;
     }
     try {
@@ -45,6 +46,7 @@ export default function ProductCard({ product, index = 0 }) {
   const onQuickAdd = async (e) => {
     e.preventDefault();
     if (!user) {
+      toast("Sign in to add pieces to your shopping bag.");
       navigate("/login", { state: { from: `/products/${id}` } });
       return;
     }

@@ -131,9 +131,9 @@ const createProduct = async (
 };
 
 
-// 2. Get all products
+// 2. Get all active products
 const getAllProducts = async () => {
-  return await Product.find({});
+  return await Product.find({ isActive: { $ne: false } });
 };
 
 

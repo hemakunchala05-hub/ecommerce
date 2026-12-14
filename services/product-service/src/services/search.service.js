@@ -10,8 +10,48 @@ const {
 
 const escapeRegex = (val) => val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const singularize = (word) => {
+  const w = String(word || "").toLowerCase();
+  if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
+  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) return w.slice(0, -1);
+  return w;
+};
+
+const tokenizeWords = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+const wordListMatchesToken = (words, rawToken) => {
+  const token = String(rawToken || "").toLowerCase();
+  const singularToken = singularize(token);
+  let exact = false;
+  let prefix = false;
+
+  for (const w of words) {
+    const sw = singularize(w);
+    if (w === token || sw === singularToken) {
+      exact = true;
+      break;
+    }
+    if (token.length >= 3 && (w.startsWith(token) || sw.startsWith(singularToken))) {
+      prefix = true;
+    }
+  }
+  return { exact, prefix };
+};
+
+const CATEGORY_CONFLICTS = {
+  ring: ["earrings", "necklaces", "bracelets"],
+  earring: ["rings", "necklaces", "bracelets"],
+  necklace: ["rings", "earrings", "bracelets"],
+  bracelet: ["rings", "earrings", "necklaces"],
+  bangle: ["rings", "earrings", "necklaces"],
+};
+
 const buildFilterQuery = (filters = {}) => {
-  const query = {};
+  const query = { isActive: { $ne: false } };
   const category = filters.category || filters.type;
   if (category && String(category).trim()) {
     query.type = {
@@ -59,25 +99,49 @@ const computeKeywordScore = (product, rawQuery, tokens) => {
   const brand = (product.brand || "").toLowerCase();
   const type = (product.type || "").toLowerCase();
   const desc = (product.description || "").toLowerCase();
-  const tags = Array.isArray(product.tags) ? product.tags.join(" ").toLowerCase() : "";
-  const qLower = rawQuery.toLowerCase();
+  const tagsText = Array.isArray(product.tags) ? product.tags.join(" ").toLowerCase() : "";
+  const qLower = rawQuery.toLowerCase().trim();
+  const qSingular = singularize(qLower);
+
+  const pnameWords = tokenizeWords(pname);
+  const brandWords = tokenizeWords(brand);
+  const typeWords = tokenizeWords(type);
+  const tagWords = tokenizeWords(tagsText);
+  const descWords = tokenizeWords(desc);
 
   let points = 0;
-  const maxPointsPerToken = 10; // pname(4) + brand(2) + type(2) + tags(1.5) + desc(0.5)
+  const maxPointsPerToken = 11; // pname(5) + type(2.5) + brand(2) + tags(1.5) + desc(0.5)
 
   for (const token of tokens) {
-    if (pname.includes(token)) points += pname === token ? 5 : 4;
-    if (brand.includes(token)) points += 2;
-    if (type.includes(token)) points += 2;
-    if (tags.includes(token)) points += 1.5;
-    if (desc.includes(token)) points += 0.5;
+    const pMatch = wordListMatchesToken(pnameWords, token);
+    if (pMatch.exact) points += 5;
+    else if (pMatch.prefix) points += 3;
+
+    const tMatch = wordListMatchesToken(typeWords, token);
+    if (tMatch.exact) points += 2.5;
+    else if (tMatch.prefix) points += 1.5;
+
+    const bMatch = wordListMatchesToken(brandWords, token);
+    if (bMatch.exact) points += 2;
+    else if (bMatch.prefix) points += 1.25;
+
+    const tagMatch = wordListMatchesToken(tagWords, token);
+    if (tagMatch.exact) points += 1.5;
+    else if (tagMatch.prefix) points += 0.75;
+
+    const dMatch = wordListMatchesToken(descWords, token);
+    if (dMatch.exact) points += 0.5;
+    else if (dMatch.prefix) points += 0.25;
   }
 
+  const phraseRegex = new RegExp(`(?:^|\\s)${escapeRegex(qLower)}(?:s?)(?:$|\\s)`);
   let exactBonus = 0;
-  if (pname.includes(qLower)) exactBonus += 3;
-  else if (desc.includes(qLower) || tags.includes(qLower)) exactBonus += 1.5;
+  if (pname === qLower) exactBonus += 5;
+  else if (phraseRegex.test(pnameWords.join(" "))) exactBonus += 3;
+  else if (singularize(type) === qSingular || brand === qLower) exactBonus += 2.5;
+  else if (phraseRegex.test(tagWords.join(" "))) exactBonus += 1.5;
 
-  const maxPossible = tokens.length * maxPointsPerToken + 3;
+  const maxPossible = tokens.length * maxPointsPerToken + 5;
   return Math.min(1, (points + exactBonus) / maxPossible);
 };
 
@@ -173,13 +237,13 @@ const hybridSearch = async (params = {}, userId = null) => {
 
   const fuse = new Fuse(fuseDocs, {
     keys: [
-      { name: "pname", weight: 0.35 },
+      { name: "pname", weight: 0.4 },
       { name: "brand", weight: 0.2 },
-      { name: "type", weight: 0.15 },
+      { name: "type", weight: 0.2 },
       { name: "tags", weight: 0.1 },
-      { name: "searchText", weight: 0.2 },
+      { name: "searchText", weight: 0.1 },
     ],
-    threshold: 0.5,
+    threshold: 0.34,
     includeScore: true,
     ignoreLocation: true,
     minMatchCharLength: 2,
@@ -211,6 +275,11 @@ const hybridSearch = async (params = {}, userId = null) => {
   }
 
   // 3. Combine scores and rank
+  const querySingulars = tokens.map(singularize);
+  const conflictingTypes = new Set(
+    querySingulars.flatMap((t) => CATEGORY_CONFLICTS[t] || [])
+  );
+
   const scored = [];
   for (const product of candidates) {
     const id = String(product._id);
@@ -221,14 +290,22 @@ const hybridSearch = async (params = {}, userId = null) => {
     let semanticScore = 0;
     if (queryVec.length > 0 && Array.isArray(product.embedding) && product.embedding.length > 0) {
       rawCosine = cosineSimilarity(queryVec, product.embedding);
-      // all-MiniLM-L6-v2 cosine similarity typically ranges 0.15-0.75 for relevant text
-      semanticScore = rawCosine > 0.15 ? Math.min(1, Math.max(0, rawCosine / 0.65)) : 0;
+      // all-MiniLM-L6-v2 cosine similarity typically ranges 0.20-0.75 for relevant text
+      semanticScore = rawCosine > 0.22 ? Math.min(1, Math.max(0, rawCosine / 0.65)) : 0;
     }
 
     const matchedBy = [];
     if (keywordScore > 0.05) matchedBy.push("keyword");
-    if (fuzzyScore > 0.2) matchedBy.push("fuzzy");
-    if (rawCosine >= 0.22) matchedBy.push("semantic");
+    if (fuzzyScore > 0.3) matchedBy.push("fuzzy");
+    if (rawCosine >= 0.32) matchedBy.push("semantic");
+
+    // Prevent category cross-contamination (e.g., "earring" matching "Rings" or "ring" matching "Earrings")
+    const prodTypeLower = String(product.type || "").toLowerCase();
+    if (conflictingTypes.has(prodTypeLower)) {
+      const pnameTokens = tokenizeWords(product.pname);
+      const hasExactNameToken = tokens.some((t) => wordListMatchesToken(pnameTokens, t).exact);
+      if (!hasExactNameToken) continue;
+    }
 
     // Exclude completely irrelevant products
     if (matchedBy.length === 0) continue;
@@ -328,14 +405,14 @@ const getAutocompleteSuggestions = async (prefix = "", limit = 8) => {
     };
   }
 
-  const regex = new RegExp(escapeRegex(clean), "i");
+  const wordPrefixRegex = new RegExp(`(?:^|\\s|-)${escapeRegex(clean)}`, "i");
 
   const [products, brands, categories, popularLogs] = await Promise.all([
-    Product.find({ pname: regex }).select("pname type brand").limit(safeLimit).lean(),
-    Product.distinct("brand", { brand: regex }),
-    Product.distinct("type", { type: regex }),
+    Product.find({ pname: wordPrefixRegex, isActive: { $ne: false } }).select("pname type brand").limit(safeLimit).lean(),
+    Product.distinct("brand", { brand: wordPrefixRegex, isActive: { $ne: false } }),
+    Product.distinct("type", { type: wordPrefixRegex, isActive: { $ne: false } }),
     SearchLog.aggregate([
-      { $match: { normalizedQuery: regex } },
+      { $match: { normalizedQuery: wordPrefixRegex } },
       { $group: { _id: "$normalizedQuery", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
       { $limit: safeLimit },

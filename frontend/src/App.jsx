@@ -31,6 +31,7 @@ const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminOrderDetails = lazy(() => import("./pages/admin/AdminOrderDetails"));
 const AdminRefunds = lazy(() => import("./pages/admin/AdminRefunds"));
 const AdminPayments = lazy(() => import("./pages/admin/AdminPayments"));
+const AdminConcerns = lazy(() => import("./pages/admin/AdminConcerns"));
 
 function Fallback() {
   return <Spinner label="Opening Lunara" />;
@@ -93,6 +94,7 @@ export default function App() {
             <Route path="inventory" element={<AdminInventory />} />
             <Route path="orders" element={<AdminOrders />} />
             <Route path="orders/:id" element={<AdminOrderDetails />} />
+            <Route path="concerns" element={<AdminConcerns />} />
             <Route path="payments" element={<AdminPayments />} />
             <Route path="refunds" element={<AdminRefunds />} />
           </Route>

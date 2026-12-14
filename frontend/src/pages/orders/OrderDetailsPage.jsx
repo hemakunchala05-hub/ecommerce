@@ -22,6 +22,8 @@ export default function OrderDetailsPage() {
   const [error, setError] = useState("");
   const [reason, setReason] = useState("");
   const [refundOpen, setRefundOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -116,18 +118,7 @@ export default function OrderDetailsPage() {
 
       <div className="mt-10 flex flex-wrap gap-3">
         {canCancel ? (
-          <Button
-            variant="outline"
-            onClick={async () => {
-              try {
-                await cancelOrder(order._id);
-                toast.success("Order cancelled.");
-                load();
-              } catch (err) {
-                toast.error(err.message);
-              }
-            }}
-          >
+          <Button variant="outline" onClick={() => setCancelOpen(true)}>
             Cancel order
           </Button>
         ) : null}
@@ -138,6 +129,47 @@ export default function OrderDetailsPage() {
           </Button>
         ) : null}
       </div>
+
+      <Modal
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        title="Cancel order"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCancelOpen(false)}>
+              Keep order
+            </Button>
+            <Button
+              variant="danger"
+              onClick={async () => {
+                try {
+                  await cancelOrder(order._id, cancelReason);
+                  toast.success("Order cancelled.");
+                  setCancelOpen(false);
+                  setCancelReason("");
+                  load();
+                } catch (err) {
+                  toast.error(err.message);
+                }
+              }}
+            >
+              Confirm cancellation
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-3 text-sm text-muted">
+          Let us know why you are cancelling so our studio can improve. Reserved stock will be released immediately.
+        </p>
+        <Field
+          label="Cancellation reason"
+          as="textarea"
+          rows={3}
+          placeholder="e.g. Ordered by mistake, changing piece, delivery timing..."
+          value={cancelReason}
+          onChange={(e) => setCancelReason(e.target.value)}
+        />
+      </Modal>
 
       <Modal
         open={refundOpen}

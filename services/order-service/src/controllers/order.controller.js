@@ -37,7 +37,7 @@ const createOrderController = async (req, res) => {
 
 const cancelOrderController = async (req, res) => {
   try {
-    const order = await cancelOrder(req.params.id, req.user.id);
+    const order = await cancelOrder(req.params.id, req.user.id, req.body?.reason);
 
     return res.status(200).json({
       success: true,

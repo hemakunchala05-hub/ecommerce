@@ -18,8 +18,8 @@ export function getOrder(id) {
   return unwrap(api.get(`/orders/${id}`));
 }
 
-export function cancelOrder(id) {
-  return unwrap(api.put(`/orders/${id}/cancel`));
+export function cancelOrder(id, reason) {
+  return unwrap(api.put(`/orders/${id}/cancel`, reason ? { reason } : {}));
 }
 
 export function getAdminOrders(params) {

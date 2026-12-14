@@ -80,6 +80,11 @@ const productSchema = new mongoose.Schema(
     imageUrl: {
       type: String,
     },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
     rating: {
       type: Number,
       default: 0,

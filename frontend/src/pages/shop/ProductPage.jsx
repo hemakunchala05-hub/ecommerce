@@ -22,6 +22,7 @@ import { useCartStore } from "../../store/cartStore";
 import { useWishlistStore } from "../../store/wishlistStore";
 import { formatCurrency, formatDate } from "../../utils/format";
 import { getAvailableStock, getMaterialSummary, getProductName, isInStock } from "../../utils/product";
+import { getRecentlyViewed, recordRecentlyViewed } from "../../utils/recentlyViewed";
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -48,6 +49,7 @@ export default function ProductPage() {
     try {
       const res = await getProduct(id);
       setProduct(res.data);
+      recordRecentlyViewed(res.data);
       const stock = getAvailableStock(res.data);
       setQty((q) => Math.min(Math.max(1, q), Math.max(1, stock || 1)));
       trackProductView(id).catch(() => {});
@@ -82,6 +84,7 @@ export default function ProductPage() {
 
   const add = async (goCheckout) => {
     if (!user) {
+      toast("Sign in to add pieces to your shopping bag.");
       navigate("/login", { state: { from: `/products/${id}` } });
       return;
     }
@@ -157,7 +160,8 @@ export default function ProductPage() {
             className="mt-4 text-xs uppercase tracking-[0.18em] text-rose"
             onClick={async () => {
               if (!user) {
-                navigate("/login");
+                toast("Sign in to save pieces to your wishlist.");
+                navigate("/login", { state: { from: `/products/${id}` } });
                 return;
               }
               try {
@@ -214,20 +218,29 @@ export default function ProductPage() {
             </li>
           ))}
         </ul>
-        <form onSubmit={onReview} className="mt-8 max-w-lg space-y-3">
-          <p className="text-sm text-muted">Reviews are accepted only after a verified purchase.</p>
-          <Field label="Rating" as="select" value={rating} onChange={(e) => setRating(e.target.value)}>
-            {[5, 4, 3, 2, 1].map((n) => (
-              <option key={n} value={n}>
-                {n} stars
-              </option>
-            ))}
-          </Field>
-          <Field label="Note" as="textarea" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
-          <Button type="submit" variant="outline" size="sm">
-            Submit review
-          </Button>
-        </form>
+        {user ? (
+          <form onSubmit={onReview} className="mt-8 max-w-lg space-y-3">
+            <p className="text-sm text-muted">Reviews are accepted only after a verified purchase.</p>
+            <Field label="Rating" as="select" value={rating} onChange={(e) => setRating(e.target.value)}>
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {n} stars
+                </option>
+              ))}
+            </Field>
+            <Field label="Note" as="textarea" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
+            <Button type="submit" variant="outline" size="sm">
+              Submit review
+            </Button>
+          </form>
+        ) : (
+          <p className="mt-6 text-sm text-muted">
+            <Link to="/login" state={{ from: `/products/${id}` }} className="text-rose underline-offset-4 hover:underline">
+              Sign in
+            </Link>{" "}
+            to write a review after a verified purchase.
+          </p>
+        )}
       </section>
 
       {together.length > 0 ? (
@@ -251,6 +264,21 @@ export default function ProductPage() {
           </div>
         </section>
       ) : null}
+
+      {(() => {
+        const recent = getRecentlyViewed().filter((p) => String(p._id) !== String(id)).slice(0, 4);
+        if (!recent.length) return null;
+        return (
+          <section className="mt-16">
+            <h2 className="mb-8 font-serif text-3xl">Recently viewed</h2>
+            <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+              {recent.map((p, i) => (
+                <ProductCard key={p._id} product={p} index={i} />
+              ))}
+            </div>
+          </section>
+        );
+      })()}
     </div>
   );
 }

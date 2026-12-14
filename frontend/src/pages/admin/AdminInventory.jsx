@@ -8,6 +8,7 @@ import {
   getLowStock,
   getOutOfStock,
   getReservations,
+  listProducts,
   updateStock,
 } from "../../api/products";
 import Button from "../../components/common/Button";
@@ -19,6 +20,8 @@ import { getProductName } from "../../utils/product";
 
 export default function AdminInventory() {
   const [summary, setSummary] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [filter, setFilter] = useState("");
   const [low, setLow] = useState([]);
   const [out, setOut] = useState([]);
   const [movements, setMovements] = useState([]);
@@ -32,14 +35,16 @@ export default function AdminInventory() {
   const load = async () => {
     setLoading(true);
     try {
-      const [s, l, o, m, r] = await Promise.all([
+      const [s, all, l, o, m, r] = await Promise.all([
         getInventorySummary(),
+        listProducts(),
         getLowStock(),
         getOutOfStock(),
         getInventoryMovements({ page: 1, limit: 12 }),
         getReservations({ page: 1, limit: 8 }),
       ]);
       setSummary(s.data);
+      setProducts(all.data || []);
       setLow(l.data || []);
       setOut(o.data || []);
       setMovements(m.movements || m.data || []);
@@ -118,6 +123,54 @@ export default function AdminInventory() {
               </div>
             </li>
           ))}
+        </ul>
+      </section>
+
+      <section className="mt-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 className="font-serif text-2xl">All Catalogue Stock ({products.length})</h2>
+          <input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filter pieces…"
+            className="border border-border bg-surface px-3 py-2 text-sm"
+          />
+        </div>
+        <ul className="mt-4 max-h-96 space-y-2 overflow-y-auto text-sm">
+          {products
+            .filter((p) => !filter.trim() || getProductName(p).toLowerCase().includes(filter.toLowerCase()))
+            .map((p) => (
+              <li key={p._id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2">
+                <span>
+                  {getProductName(p)} <span className="text-muted">({p.type})</span> · {p.stock} available
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setTarget(p);
+                      setMode("add");
+                      setQty(5);
+                    }}
+                  >
+                    Add stock
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setTarget(p);
+                      setMode("set");
+                      setQty(p.stock);
+                    }}
+                  >
+                    Set stock
+                  </Button>
+                </div>
+              </li>
+            ))}
         </ul>
       </section>
 

@@ -9,6 +9,7 @@ const createError = (message, statusCode) => {
   return error;
 };
 
+const USER_SERVICE_URL = process.env.USER_SERVICE_URL || "http://localhost:5001";
 const CART_SERVICE_URL = process.env.CART_SERVICE_URL || "http://localhost:5002";
 const PRODUCT_SERVICE_URL = process.env.PRODUCT_SERVICE_URL || "http://localhost:5004";
 const PAYMENT_SERVICE_URL = process.env.PAYMENT_SERVICE_URL || "http://localhost:5006";
@@ -197,11 +198,23 @@ const createOrder = async (userId, token, idempotencyKey = null) => {
       updatedAt: order.updatedAt,
     });
 
-    // 7. Notify notification service
+    // 7. Notify notification service (with customer's real email when available)
+    let recipientEmail;
+    try {
+      const profileRes = await axios.get(`${USER_SERVICE_URL}/profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 3000,
+      });
+      recipientEmail = profileRes.data?.user?.email;
+    } catch {
+      /* fallback to notification service default */
+    }
+
     sendOrderNotificationAsync(userId, "order_confirmation", {
       orderId: String(order._id),
       totalAmount: order.totalAmount,
       itemCount: order.items.length,
+      ...(recipientEmail ? { recipient: recipientEmail } : {}),
     });
 
     return order;
@@ -251,7 +264,7 @@ const createOrder = async (userId, token, idempotencyKey = null) => {
 };
 
 // Cancel an order and release reserved stock
-const cancelOrder = async (orderId, userId) => {
+const cancelOrder = async (orderId, userId, reason = "") => {
   if (!mongoose.Types.ObjectId.isValid(orderId)) {
     throw createError("Invalid order ID", 400);
   }
@@ -295,10 +308,14 @@ const cancelOrder = async (orderId, userId) => {
     }
   }
 
+  const cleanReason = typeof reason === "string" ? reason.trim() : "";
   order.status = "cancelled";
+  if (cleanReason) {
+    order.cancellationReason = cleanReason;
+  }
   order.statusHistory.push({
     status: "cancelled",
-    note: "Order cancelled by user",
+    note: cleanReason ? `Cancelled by user: ${cleanReason}` : "Order cancelled by user",
     updatedAt: new Date(),
   });
   await order.save();

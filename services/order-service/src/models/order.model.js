@@ -94,6 +94,11 @@ const orderSchema = new mongoose.Schema(
       type: String,
       default: "pending",
     },
+    cancellationReason: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     idempotencyKey: {
       type: String,
       sparse: true,

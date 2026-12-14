@@ -1,11 +1,11 @@
 import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { createOrder } from "../../api/orders";
-import { getPayment, initiatePayment } from "../../api/payments";
+import { getPayment, getPaymentsByOrder, initiatePayment } from "../../api/payments";
 import StripePayForm from "../../components/checkout/StripePayForm";
 import Button from "../../components/common/Button";
 import EmptyState from "../../components/common/EmptyState";
@@ -40,13 +40,11 @@ export default function CheckoutPage() {
   const [payment, setPayment] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const idempotencyKey = useMemo(() => {
-    const stored = sessionStorage.getItem("lunara.checkout.key");
-    if (stored) return stored;
-    const key = makeKey();
-    sessionStorage.setItem("lunara.checkout.key", key);
-    return key;
-  }, []);
+  const idempotencyKey = useRef(makeKey());
+
+  const hasInvalidItems = items.some(
+    (item) => item.unavailable || (item.product && item.product.stock < item.quantity)
+  );
 
   if (!items.length && !order) {
     return (
@@ -64,9 +62,10 @@ export default function CheckoutPage() {
     submitting.current = true;
     setLoading(true);
     try {
-      const res = await createOrder(idempotencyKey);
+      const res = await createOrder(idempotencyKey.current);
       setOrder(res.data);
       setStep(3);
+      fetchCart().catch(() => {});
       toast.success("Order reserved against live inventory.");
     } catch (err) {
       toast.error(err.message);
@@ -84,7 +83,6 @@ export default function CheckoutPage() {
       const res = await initiatePayment(order._id, method);
       setPayment(res.data);
       if (method === "cod") {
-        sessionStorage.removeItem("lunara.checkout.key");
         await fetchCart().catch(() => {});
         toast.success("Cash on delivery confirmed.");
         navigate(`/orders/${order._id}`);
@@ -92,6 +90,19 @@ export default function CheckoutPage() {
       }
       setStep(4);
     } catch (err) {
+      if (err.status === 409) {
+        try {
+          const existing = await getPaymentsByOrder(order._id);
+          const active = (existing.data || []).find((p) => ["pending", "success"].includes(p.status));
+          if (active) {
+            setPayment(active);
+            setStep(4);
+            return;
+          }
+        } catch {
+          /* fall through to toast */
+        }
+      }
       toast.error(err.message);
     } finally {
       submitting.current = false;
@@ -153,7 +164,13 @@ export default function CheckoutPage() {
                   </li>
                 ))}
               </ul>
-              <Button className="mt-6" onClick={() => setStep(2)}>
+              {hasInvalidItems ? (
+                <p className="mt-4 text-sm text-rose">
+                  Some items in your bag are unavailable or out of stock.{" "}
+                  <Link to="/cart" className="underline">Review your bag</Link> before continuing.
+                </p>
+              ) : null}
+              <Button className="mt-6" disabled={hasInvalidItems} onClick={() => setStep(2)}>
                 Continue
               </Button>
             </motion.section>
@@ -228,7 +245,25 @@ export default function CheckoutPage() {
                   <p className="text-sm">
                     Provider {payment.provider} · mode {payment.mode} · <StatusBadge status={payment.status} />
                   </p>
-                  {payment.clientSecret && stripeOptions ? (
+                  {payment.status === "failed" ? (
+                    <div className="space-y-3 text-sm text-rose">
+                      <p>This payment attempt failed. You can retry payment or inspect your order.</p>
+                      <div className="flex gap-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setPayment(null);
+                            setStep(3);
+                          }}
+                        >
+                          Retry payment
+                        </Button>
+                        <Button as={Link} to={`/orders/${order._id}`} variant="ghost">
+                          View order
+                        </Button>
+                      </div>
+                    </div>
+                  ) : payment.clientSecret && stripeOptions ? (
                     <Elements stripe={stripePromise} options={stripeOptions}>
                       <StripePayForm
                         paymentId={payment._id}

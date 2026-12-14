@@ -150,7 +150,13 @@ export default function Navbar() {
             type="button"
             aria-label="Open shopping bag"
             className="relative p-1 transition-colors hover:text-rose"
-            onClick={() => (user ? openDrawer() : navigate("/login"))}
+            onClick={() => {
+              if (!user) {
+                navigate("/login");
+                return;
+              }
+              openDrawer();
+            }}
           >
             <ShoppingBag className="h-5 w-5" />
             {count > 0 ? (

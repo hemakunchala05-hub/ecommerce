@@ -445,7 +445,7 @@ const updateStockSettings = async (productId, { stock, lowStockThreshold, reason
 };
 
 const getInventorySummary = async () => {
-  const products = await Product.find({}).select(
+  const products = await Product.find({ isActive: { $ne: false } }).select(
     "pname type brand price stock reservedStock soldStock lowStockThreshold"
   );
 
@@ -494,13 +494,14 @@ const getReservedInventory = async () => {
 
 const getLowStockProducts = async () => {
   return Product.find({
+    isActive: { $ne: false },
     stock: { $gt: 0 },
     $expr: { $lte: ["$stock", "$lowStockThreshold"] },
   }).sort({ stock: 1 });
 };
 
 const getOutOfStockProducts = async () => {
-  return Product.find({ stock: 0 }).sort({ updatedAt: -1 });
+  return Product.find({ isActive: { $ne: false }, stock: 0 }).sort({ updatedAt: -1 });
 };
 
 const getMovementHistory = async ({ productId, type, page = 1, limit = 50 } = {}) => {

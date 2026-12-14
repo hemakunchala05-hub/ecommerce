@@ -1,6 +1,6 @@
 export function getErrorMessage(error, fallback = "Something went wrong. Please try again.") {
   const status = error?.status || error?.response?.status;
-  const apiMessage = error?.message || error?.response?.data?.message;
+  const apiMessage = error?.response?.data?.message || error?.message;
 
   if (!error) return fallback;
   if (error.code === "ECONNABORTED" || status === 504) {

@@ -21,6 +21,10 @@ const ACTION_WEIGHTS = {
 };
 
 const COMPLEMENTARY_CATEGORY_MAP = {
+  necklaces: ["earrings", "bracelets", "rings"],
+  earrings: ["necklaces", "bracelets", "rings"],
+  rings: ["bracelets", "earrings", "necklaces"],
+  bracelets: ["rings", "necklaces", "earrings"],
   laptops: ["accessories", "bags", "electronics", "audio"],
   electronics: ["accessories", "audio", "cables"],
   shoes: ["apparel", "socks", "sportswear", "accessories"],
@@ -57,7 +61,11 @@ const getSimilarProducts = async (productId, limit = 6) => {
     throw createError("Product not found", 404);
   }
 
-  const candidates = await Product.find({ _id: { $ne: target._id } })
+  const candidates = await Product.find({
+    _id: { $ne: target._id },
+    stock: { $gt: 0 },
+    isActive: { $ne: false },
+  })
     .select("+embedding")
     .lean();
 
@@ -145,7 +153,7 @@ const getFrequentlyBoughtTogether = async (productId, limit = 5) => {
     if (coCountMap.size > 0) {
       const coProductIds = Array.from(coCountMap.keys());
       const [coProducts, individualCounts] = await Promise.all([
-        Product.find({ _id: { $in: coProductIds } }).lean(),
+        Product.find({ _id: { $in: coProductIds }, stock: { $gt: 0 }, isActive: { $ne: false } }).lean(),
         OrderCooccurrence.aggregate([
           { $unwind: "$productIds" },
           {
@@ -254,7 +262,7 @@ const getTrendingProducts = async (limit = 10) => {
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const [products, recentActivities] = await Promise.all([
-    Product.find({ stock: { $gt: 0 } }).lean(),
+    Product.find({ stock: { $gt: 0 }, isActive: { $ne: false } }).lean(),
     UserActivity.find({
       createdAt: { $gte: sevenDaysAgo },
       productId: { $ne: null },
