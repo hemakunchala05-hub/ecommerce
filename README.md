@@ -152,6 +152,22 @@ The MongoDB containers are only enabled for local Compose use:
 docker compose --profile local up --build
 ```
 
+### Backend on Render
+
+The repository root includes `render.yaml`, a Render Blueprint for the seven backend
+services. In Render, select **New > Blueprint**, choose this repository, and keep the
+Blueprint path as `render.yaml`.
+
+When Render prompts for environment variables, use the values from the local
+`.env.production` file:
+
+- Set one `MONGO_URI` value for each service.
+- Set the shared secrets from `ecommerce-shared-secrets`.
+- Set `CORS_ORIGIN` to the frontend URL after the frontend is deployed.
+
+Render uses private service names for backend-to-backend URLs. The API Gateway is
+the public entry point for the frontend.
+
 ---
 
 ## Testing

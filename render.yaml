@@ -1,0 +1,172 @@
+envVarGroups:
+  - name: ecommerce-shared-secrets
+    envVars:
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+
+services:
+  - type: web
+    name: user-service
+    runtime: docker
+    rootDir: services/user-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "5001"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: EMAIL_VERIFICATION_TTL_MINUTES
+        value: "10"
+      - key: DEFAULT_COUNTRY_CODE
+        value: "91"
+      - key: PRODUCT_SERVICE_URL
+        value: http://product-service:5004
+      - fromGroup: ecommerce-shared-secrets
+
+  - type: web
+    name: cart-service
+    runtime: docker
+    rootDir: services/cart-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "5002"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: PRODUCT_SERVICE_URL
+        value: http://product-service:5004
+      - fromGroup: ecommerce-shared-secrets
+
+  - type: web
+    name: product-service
+    runtime: docker
+    rootDir: services/product-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "5004"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: ORDER_SERVICE_URL
+        value: http://order-service:5005
+      - key: RESERVATION_TTL_MS
+        value: "900000"
+      - key: RESERVATION_SWEEP_MS
+        value: "30000"
+      - fromGroup: ecommerce-shared-secrets
+
+  - type: web
+    name: order-service
+    runtime: docker
+    rootDir: services/order-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "5005"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: CART_SERVICE_URL
+        value: http://cart-service:5002
+      - key: PRODUCT_SERVICE_URL
+        value: http://product-service:5004
+      - key: PAYMENT_SERVICE_URL
+        value: http://payment-service:5006
+      - key: NOTIFICATION_SERVICE_URL
+        value: http://notification-service:5007
+      - fromGroup: ecommerce-shared-secrets
+
+  - type: web
+    name: payment-service
+    runtime: docker
+    rootDir: services/payment-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "5006"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: STRIPE_CURRENCY
+        value: usd
+      - key: ORDER_SERVICE_URL
+        value: http://order-service:5005
+      - key: PRODUCT_SERVICE_URL
+        value: http://product-service:5004
+      - key: NOTIFICATION_SERVICE_URL
+        value: http://notification-service:5007
+      - fromGroup: ecommerce-shared-secrets
+
+  - type: web
+    name: notification-service
+    runtime: docker
+    rootDir: services/notification-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "5007"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - fromGroup: ecommerce-shared-secrets
+
+  - type: web
+    name: api-gateway
+    runtime: docker
+    rootDir: api-gateway
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "5003"
+      - key: NODE_ENV
+        value: production
+      - key: USER_SERVICE_URL
+        value: http://user-service:5001
+      - key: CART_SERVICE_URL
+        value: http://cart-service:5002
+      - key: PRODUCT_SERVICE_URL
+        value: http://product-service:5004
+      - key: ORDER_SERVICE_URL
+        value: http://order-service:5005
+      - key: PAYMENT_SERVICE_URL
+        value: http://payment-service:5006
+      - key: NOTIFICATION_SERVICE_URL
+        value: http://notification-service:5007
+      - fromGroup: ecommerce-shared-secrets
