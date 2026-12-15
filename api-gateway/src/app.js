@@ -9,12 +9,27 @@ const orderRoutes = require("./routes/order.routes");
 const paymentRoutes = require("./routes/payment.routes");
 const notificationRoutes = require("./routes/notification.routes");
 
+const configuredOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const exactOrigins = new Set(configuredOrigins.filter((origin) => !origin.includes("*")));
+const wildcardOriginPatterns = configuredOrigins
+  .filter((origin) => origin.includes("*"))
+  .map((origin) =>
+    new RegExp(`^${origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("\\*", ".*")}$`)
+  );
+
+const isAllowedOrigin = (origin) =>
+  !origin ||
+  exactOrigins.has(origin) ||
+  wildcardOriginPatterns.some((pattern) => pattern.test(origin));
 
 const app = express();
 
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,
     allowedHeaders: [
       "Content-Type",

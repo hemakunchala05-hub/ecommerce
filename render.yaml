@@ -157,16 +157,18 @@ services:
         value: "5003"
       - key: NODE_ENV
         value: production
+      - key: CORS_ORIGIN
+        value: "https://ecommerce-lunara.vercel.app,https://ecommerce-lunara-*.vercel.app"
       - key: USER_SERVICE_URL
-        value: http://user-service:5001
+        value: https://user-service-dpxk.onrender.com
       - key: CART_SERVICE_URL
-        value: http://cart-service:5002
+        value: https://cart-service-dpxk.onrender.com
       - key: PRODUCT_SERVICE_URL
-        value: http://product-service:5004
+        value: https://product-service-dpxk.onrender.com
       - key: ORDER_SERVICE_URL
-        value: http://order-service:5005
+        value: https://order-service-dpxk.onrender.com
       - key: PAYMENT_SERVICE_URL
-        value: http://payment-service:5006
+        value: https://payment-service-dpxk.onrender.com
       - key: NOTIFICATION_SERVICE_URL
-        value: http://notification-service:5007
+        value: https://notification-service-dpxk.onrender.com
       - fromGroup: ecommerce-shared-secrets
