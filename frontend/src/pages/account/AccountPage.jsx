@@ -125,15 +125,8 @@ export default function AccountPage() {
             className="space-y-4 border border-border bg-surface p-6"
             onSubmit={handleSubmit(async (values) => {
               try {
-                const result = await updateProfile(values);
-                if (result.emailVerificationRequired) {
-                  toast.success("Profile updated. Verify your new email.");
-                  navigate("/verify-email", {
-                    state: { email: values.email },
-                  });
-                } else {
-                  toast.success("Profile updated");
-                }
+                await updateProfile(values);
+                toast.success("Profile updated");
               } catch (err) {
                 toast.error(err.message);
               }

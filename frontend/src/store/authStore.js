@@ -47,26 +47,6 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  verifyEmail: async (email, code) => {
-    set({ loading: true });
-    try {
-      const data = await authApi.verifyEmail({ email, code });
-      get().setSession(data.token, data.user);
-      return data;
-    } finally {
-      set({ loading: false });
-    }
-  },
-
-  resendVerification: async (email) => {
-    set({ loading: true });
-    try {
-      return await authApi.resendVerification({ email });
-    } finally {
-      set({ loading: false });
-    }
-  },
-
   register: async (payload) => {
     set({ loading: true });
     try {

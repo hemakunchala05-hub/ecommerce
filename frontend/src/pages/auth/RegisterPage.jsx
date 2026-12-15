@@ -35,14 +35,14 @@ export default function RegisterPage() {
 
   const onSubmit = async (values) => {
     try {
-      const data = await registerUser({
+      await registerUser({
         name: values.name,
         email: values.email,
         mobileNumber: values.mobileNumber,
         password: values.password,
       });
-      toast.success(data.message || "Verification code sent.");
-      navigate("/verify-email", { state: { email: values.email } });
+      toast.success("Account created. Please sign in.");
+      navigate("/login");
     } catch (err) {
       toast.error(err.message);
     }

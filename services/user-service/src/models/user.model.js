@@ -34,16 +34,6 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
-    emailVerificationCodeHash: {
-      type: String,
-      default: null,
-    },
-
-    emailVerificationExpiresAt: {
-      type: Date,
-      default: null,
-    },
-
     role: {
       type: String,
       enum: ["user", "creator", "admin"],

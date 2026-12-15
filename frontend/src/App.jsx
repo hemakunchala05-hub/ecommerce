@@ -14,7 +14,6 @@ const SearchPage = lazy(() => import("./pages/shop/SearchPage"));
 const ProductPage = lazy(() => import("./pages/shop/ProductPage"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/auth/RegisterPage"));
-const VerifyEmailPage = lazy(() => import("./pages/auth/VerifyEmailPage"));
 const CartPage = lazy(() => import("./pages/cart/CartPage"));
 const CheckoutPage = lazy(() => import("./pages/checkout/CheckoutPage"));
 const OrdersPage = lazy(() => import("./pages/orders/OrdersPage"));
@@ -73,7 +72,6 @@ export default function App() {
           <Route element={<GuestRoute />}>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/verify-email" element={<VerifyEmailPage />} />
           </Route>
           <Route element={<ProtectedRoute />}>
             <Route path="/cart" element={<CartPage />} />

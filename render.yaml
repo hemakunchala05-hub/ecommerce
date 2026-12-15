@@ -7,10 +7,6 @@ envVarGroups:
         sync: false
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        sync: false
       - key: CORS_ORIGIN
         sync: false
 
@@ -31,8 +27,6 @@ services:
         sync: false
       - key: JWT_EXPIRES_IN
         value: 1d
-      - key: EMAIL_VERIFICATION_TTL_MINUTES
-        value: "10"
       - key: DEFAULT_COUNTRY_CODE
         value: "91"
       - key: PRODUCT_SERVICE_URL

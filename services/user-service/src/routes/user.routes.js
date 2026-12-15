@@ -7,8 +7,6 @@ const express = require("express");
 const {
     registerUser,
     loginUser,
-    verifyEmail,
-    resendVerification,
     getProfile,
     updateProfile
 } = require("../controllers/user.controller");
@@ -21,8 +19,6 @@ const router = express.Router();
 
 router.post("/register", registerUser);
 router.post("/login", loginUser);
-router.post("/verify-email", verifyEmail);
-router.post("/resend-verification", resendVerification);
 router.get("/profile", authMiddleware, getProfile);
 router.put("/profile", authenticateUser, updateProfile);
 

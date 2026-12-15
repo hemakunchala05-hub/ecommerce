@@ -32,12 +32,6 @@ export default function LoginPage() {
       navigate(from, { replace: true });
     } catch (err) {
       toast.error(err.message);
-      if (err.status === 403) {
-        navigate("/verify-email", {
-          replace: true,
-          state: { email: values.email },
-        });
-      }
     }
   };
 

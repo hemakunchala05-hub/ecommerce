@@ -61,9 +61,6 @@ services:
       - MONGO_URI=${USER_MONGO_URI:-mongodb://user-db:27017/ecommerce_user_db}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - JWT_EXPIRES_IN=1d
-      - RESEND_API_KEY=${RESEND_API_KEY:?Set RESEND_API_KEY}
-      - EMAIL_FROM=${EMAIL_FROM:?Set EMAIL_FROM}
-      - EMAIL_VERIFICATION_TTL_MINUTES=10
       - DEFAULT_COUNTRY_CODE=${DEFAULT_COUNTRY_CODE:-91}
       - PRODUCT_SERVICE_URL=http://product-service:5004
     depends_on:
