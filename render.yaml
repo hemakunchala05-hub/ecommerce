@@ -158,7 +158,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: CORS_ORIGIN
-        value: "https://ecommerce-lunara.vercel.app,https://ecommerce-lunara-*.vercel.app"
+        value: "https://ecommercelunara.vercel.app,https://ecommerce-lunara.vercel.app,https://ecommerce-lunara-*.vercel.app"
       - key: USER_SERVICE_URL
         value: https://user-service-dpxk.onrender.com
       - key: CART_SERVICE_URL
