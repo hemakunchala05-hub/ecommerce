@@ -3,7 +3,8 @@ import { TOKEN_STORAGE_KEY } from "../constants";
 import { ApiError, getErrorMessage } from "../utils/errors";
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5003";
+  import.meta.env.VITE_API_BASE_URL ||
+  "https://api-gateway-dpxk.onrender.com";
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
