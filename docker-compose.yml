@@ -3,6 +3,7 @@ services:
     image: mongo:7
     container_name: ecommerce-user-db
     restart: unless-stopped
+    profiles: ["local"]
     volumes:
       - user_data:/data/db
 
@@ -10,6 +11,7 @@ services:
     image: mongo:7
     container_name: ecommerce-cart-db
     restart: unless-stopped
+    profiles: ["local"]
     volumes:
       - cart_data:/data/db
 
@@ -17,6 +19,7 @@ services:
     image: mongo:7
     container_name: ecommerce-product-db
     restart: unless-stopped
+    profiles: ["local"]
     volumes:
       - product_data:/data/db
 
@@ -24,6 +27,7 @@ services:
     image: mongo:7
     container_name: ecommerce-order-db
     restart: unless-stopped
+    profiles: ["local"]
     volumes:
       - order_data:/data/db
 
@@ -31,6 +35,7 @@ services:
     image: mongo:7
     container_name: ecommerce-payment-db
     restart: unless-stopped
+    profiles: ["local"]
     volumes:
       - payment_data:/data/db
 
@@ -38,6 +43,7 @@ services:
     image: mongo:7
     container_name: ecommerce-notification-db
     restart: unless-stopped
+    profiles: ["local"]
     volumes:
       - notification_data:/data/db
 
@@ -52,7 +58,7 @@ services:
     environment:
       - PORT=5001
       - NODE_ENV=production
-      - MONGO_URI=mongodb://user-db:27017/ecommerce_user_db
+      - MONGO_URI=${USER_MONGO_URI:-mongodb://user-db:27017/ecommerce_user_db}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - JWT_EXPIRES_IN=1d
       - RESEND_API_KEY=${RESEND_API_KEY:?Set RESEND_API_KEY}
@@ -61,7 +67,8 @@ services:
       - DEFAULT_COUNTRY_CODE=${DEFAULT_COUNTRY_CODE:-91}
       - PRODUCT_SERVICE_URL=http://product-service:5004
     depends_on:
-      - user-db
+      user-db:
+        required: false
 
   cart-service:
     build:
@@ -74,13 +81,15 @@ services:
     environment:
       - PORT=5002
       - NODE_ENV=production
-      - MONGO_URI=mongodb://cart-db:27017/ecommerce_cart_db
+      - MONGO_URI=${CART_MONGO_URI:-mongodb://cart-db:27017/ecommerce_cart_db}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - PRODUCT_SERVICE_URL=http://product-service:5004
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
     depends_on:
-      - cart-db
-      - product-service
+      cart-db:
+        required: false
+      product-service:
+        required: true
 
   product-service:
     build:
@@ -93,12 +102,13 @@ services:
     environment:
       - PORT=5004
       - NODE_ENV=production
-      - MONGO_URI=mongodb://product-db:27017/ecommerce_product_db
+      - MONGO_URI=${PRODUCT_MONGO_URI:-mongodb://product-db:27017/ecommerce_product_db}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
       - ORDER_SERVICE_URL=http://order-service:5005
     depends_on:
-      - product-db
+      product-db:
+        required: false
 
   order-service:
     build:
@@ -111,7 +121,7 @@ services:
     environment:
       - PORT=5005
       - NODE_ENV=production
-      - MONGO_URI=mongodb://order-db:27017/ecommerce_order_db
+      - MONGO_URI=${ORDER_MONGO_URI:-mongodb://order-db:27017/ecommerce_order_db}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
       - CART_SERVICE_URL=http://cart-service:5002
@@ -119,9 +129,12 @@ services:
       - PAYMENT_SERVICE_URL=http://payment-service:5006
       - NOTIFICATION_SERVICE_URL=http://notification-service:5007
     depends_on:
-      - order-db
-      - cart-service
-      - product-service
+      order-db:
+        required: false
+      cart-service:
+        required: true
+      product-service:
+        required: true
 
   payment-service:
     build:
@@ -134,7 +147,7 @@ services:
     environment:
       - PORT=5006
       - NODE_ENV=production
-      - MONGO_URI=mongodb://payment-db:27017/ecommerce_payment_db
+      - MONGO_URI=${PAYMENT_MONGO_URI:-mongodb://payment-db:27017/ecommerce_payment_db}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
       - PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET:?Set PAYMENT_WEBHOOK_SECRET}
@@ -142,8 +155,10 @@ services:
       - PRODUCT_SERVICE_URL=http://product-service:5004
       - NOTIFICATION_SERVICE_URL=http://notification-service:5007
     depends_on:
-      - payment-db
-      - order-service
+      payment-db:
+        required: false
+      order-service:
+        required: true
 
   notification-service:
     build:
@@ -156,11 +171,12 @@ services:
     environment:
       - PORT=5007
       - NODE_ENV=production
-      - MONGO_URI=mongodb://notification-db:27017/ecommerce_notification_db
+      - MONGO_URI=${NOTIFICATION_MONGO_URI:-mongodb://notification-db:27017/ecommerce_notification_db}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
     depends_on:
-      - notification-db
+      notification-db:
+        required: false
 
   api-gateway:
     build:

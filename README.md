@@ -114,7 +114,7 @@ The frontend build output is `frontend/dist`. The SPA rewrite sends application 
 
 ### Backend with Docker Compose
 
-Copy `.env.example` to `.env` at the repository root and provide the required secrets:
+Copy `.env.example` to `.env.production` at the repository root and provide the required secrets and MongoDB Atlas URIs:
 
 - `JWT_SECRET`
 - `INTERNAL_SERVICE_SECRET`
@@ -122,6 +122,16 @@ Copy `.env.example` to `.env` at the repository root and provide the required se
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
 - `CORS_ORIGIN`
+- `USER_MONGO_URI`
+- `CART_MONGO_URI`
+- `PRODUCT_MONGO_URI`
+- `ORDER_MONGO_URI`
+- `PAYMENT_MONGO_URI`
+- `NOTIFICATION_MONGO_URI`
+
+The Atlas URIs should use the six production database names shown in `.env.example`.
+Create a dedicated Atlas database user for production and grant it access only to those databases.
+Do not commit `.env` or production credentials.
 
 Then run:
 
@@ -129,7 +139,18 @@ Then run:
 docker compose up --build
 ```
 
+For the production environment file, explicitly load it:
+
+```bash
+docker compose --env-file .env.production up --build
+```
+
 The backend services are exposed on ports `5001`–`5007`. Deploy the API Gateway behind HTTPS and set `CORS_ORIGIN` to the final frontend origin.
+The MongoDB containers are only enabled for local Compose use:
+
+```bash
+docker compose --profile local up --build
+```
 
 ---
 
