@@ -190,5 +190,5 @@ Individual suites:
 - **Payment Provider**: Configured with a local Sandbox/Testing adapter (`payment-provider.adapter.js`) and HMAC-SHA256 webhook verification when live `STRIPE_SECRET_KEY` credentials are not set.
 - **Email Verification**: Uses Resend when `RESEND_API_KEY` and `EMAIL_FROM` are configured in the user service.
 - **In-App Notifications**: Order, payment, and account updates are persisted in the notification service and displayed in the storefront inbox.
-- **MongoDB Atlas Credentials**: Current local `.env` files point to an Atlas cluster that returned `bad auth : authentication failed` during connectivity testing; update `MONGO_URI` in each service's `.env` with valid Atlas credentials or a local `mongod` URI before starting services manually.
+
 - **Redis Caching**: Recommendation caching currently uses an in-memory TTL cache with automatic invalidation rather than an external Redis server.
